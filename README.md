@@ -10,7 +10,7 @@
 
 </div>
 
-Triskelion is an experimental family of \(C_3\)-symmetric integer permutations
+Triskelion is an experimental family of $C_3$-symmetric integer permutations
 and duplex authenticated-encryption constructions. The repository contains
 Triskelion-192 and Triskelion-384 implementations in C99 and Python, plus
 dependency-free Rust implementations and a bounded full-width SMT audit.
@@ -63,23 +63,23 @@ flowchart LR
 
 ### Mathematical scope
 
-The visualizer preserves a single \((2,3)\)-torus trefoil curve, arranged
-symmetrically through three spiral eyes. It is a \(C_3\)-symmetric Euclidean
+The visualizer preserves a single $(2,3)$-torus trefoil curve, arranged
+symmetrically through three spiral eyes. It is a $C_3$-symmetric Euclidean
 geometric synthesis intended to communicate the three-arm design motif. It
 is not presented as a literal topological embedding of Ghys's theorem or as
 evidence for cryptographic security.
 
-Triskelion itself operates only on discrete modular integers:
-\((\mathbb{Z}/2^{64}\mathbb{Z})^3\) for Triskelion-192 and
-\((\mathbb{Z}/2^{128}\mathbb{Z})^3\) for Triskelion-384. Its security must be
-established through discrete symmetric cryptanalysis, not continuous chaos,
-knot geometry, or visual symmetry.
+Triskelion operates exclusively on discrete modular integers. Its state space is
+$(\mathbb{Z}/2^{64}\mathbb{Z})^3$ for Triskelion-192 and
+$(\mathbb{Z}/2^{128}\mathbb{Z})^3$ for Triskelion-384. Its security must be
+assessed through discrete symmetric cryptanalysis—not continuous chaos, knot
+geometry, or visual symmetry.
 
 ## Current specifications
 
 | Parameter | Triskelion-192 | Triskelion-384 |
 | --- | --- | --- |
-| Internal state | 192 bits: \(3 \times 64\) bits | 384 bits: \(3 \times 128\) bits |
+| Internal state | 192 bits: $3 \times 64$ bits | 384 bits: $3 \times 128$ bits |
 | Rate / capacity | 64 / 128 bits | 128 / 256 bits |
 | Key / nonce / tag | 128 / 128 / 128 bits | 256 / 128 / 256 bits |
 | Init/final rounds / data rounds | 12 / 8 | 15 / 9 |
@@ -170,7 +170,7 @@ standard cryptography. It is distinct in how it is constructed:
 | --- | --- | --- |
 | Cryptographic family | Integer permutation plus duplex AEAD | AES-GCM uses a block cipher; ChaCha20-Poly1305 combines a stream cipher and MAC; Ascon uses a 320-bit sponge |
 | Nonlinearity | Modular addition, XOR, rotations, shifts, and integer multiplication | AES uses S-box structure; ChaCha uses ARX; Ascon uses its published substitution and diffusion layers |
-| State shape | Three equal arms: \(3 \times 64\)-bit or \(3 \times 128\)-bit | AES is block-oriented; ChaCha uses a 512-bit matrix; Ascon uses five 64-bit words |
+| State shape | Three equal arms: $3 \times 64$-bit or $3 \times 128$-bit | AES is block-oriented; ChaCha uses a 512-bit matrix; Ascon uses five 64-bit words |
 | C implementation | Small table-free integer implementation | Standards often benefit from mature hardware instructions, vectorized code, or hardened software |
 | Asymmetric dependency | None: it is symmetric-only | RSA/ECC provide key establishment and signatures, not bulk data AEAD |
 | Evidence level | Reproducible implementations and bounded tests; independent review still needed | Extensive standardization, deployment, and public cryptanalysis |
@@ -374,7 +374,7 @@ cryptanalysis, and deployment history.
 
 No benchmark demonstrates post-quantum security. For symmetric primitives,
 Grover-style key search is the common rough model, reducing ideal exhaustive
-search from about \(2^k\) to \(2^{k/2}\) operations. That gives:
+search from about $2^k$ to $2^{k/2}$ operations. That gives:
 
 - Triskelion-192: 128-bit key, but an unaudited design with a 128-bit capacity;
 - Triskelion-384: 256-bit key and 256-bit capacity.
