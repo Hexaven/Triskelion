@@ -390,8 +390,9 @@ the exposed surface.
 ## Python reference
 
 The Python files are independent readability-oriented references, not
-production APIs. Both have the same fixed-vector, inverse, boundary, and tamper
-coverage as the C and Rust implementations.
+production APIs. Both include fixed vectors, inverse checks, boundary-length
+coverage, and authentication-failure tests. The shared KATs are used to check
+agreement across C, Python, and Rust.
 
 ## Open cryptanalysis work
 
@@ -411,13 +412,13 @@ reproduction. Follow the private reporting guidance in
 
 ## Project status
 
-The implementation is moving toward reproducible, reviewable engineering, but
-algorithm security remains unestablished. Review priorities are differential
-and linear bounds, algebraic attacks, keyed-sponge security bounds, side-channel
-behavior, nonce-misuse behavior, and independent implementation verification.
+This is a reproducible **0.1.0 research release**, not a completed security
+evaluation. The current release includes C/Python/Rust implementations for
+both variants, deterministic cross-language vectors, CMake/XMake packaging,
+sanitizer and static-analysis CI, bounded full-width SMT tooling, and the
+interactive visualizer.
 
-Launch-ready here means a reproducible **research release**, not a completed
-security evaluation. The following are intentionally not claimed yet:
+The following are intentionally not claimed yet:
 
 - independent peer-reviewed cryptanalysis;
 - exhaustive SMT/MILP/SAT security bounds for production round counts;
@@ -426,14 +427,19 @@ security evaluation. The following are intentionally not claimed yet:
 - cross-architecture benchmark tables or cycles/byte claims;
 - proof-level, end-to-end verification of the complete C AEAD implementations.
 
-The C implementation is checked with strict warnings on three operating
-systems, debug/release builds, AddressSanitizer, UndefinedBehaviorSanitizer,
-Clang static analysis, deterministic edge-state inverse properties, KATs, and
-round-trip/tamper tests. These are machine-checked verification measures, but
-they are not a replacement for a proof-carrying formal C model.
+The CI configuration checks strict warnings across Windows, macOS, and Linux;
+debug/release builds; AddressSanitizer and UndefinedBehaviorSanitizer; Clang
+static analysis; installed-package consumption; and the C/Python/Rust test
+matrix. These are machine-checked engineering measures, not a replacement for
+independent cryptanalysis or a proof-carrying formal C model.
 
-These are sensible post-0.1.0 research milestones, not omissions from the
-documented build and interoperability test matrix.
+### Post-0.1.0 research milestones
+
+1. Obtain full-round differential, linear, and algebraic bounds.
+2. Add sustained fuzzing and minimized regression corpora.
+3. Publish reproducible CPU/compiler benchmark tables.
+4. Build a proof-level formal model for the permutation and AEAD mode.
+5. Seek independent cryptographic and side-channel review.
 
 ---
 
