@@ -270,3 +270,17 @@ The implementation is moving toward reproducible, reviewable engineering, but
 algorithm security remains unestablished. Review priorities are differential
 and linear bounds, algebraic attacks, keyed-sponge security bounds, side-channel
 behavior, nonce-misuse behavior, and independent implementation verification.
+
+---
+
+## Author & Support
+
+Built by **[Hexaven (Sean Mullins)](https://github.com/Hexaven)**. I'm currently
+open to full-time roles and contract work in embedded and hardware engineering,
+low-level C and Rust, systems, networking, and applied security.
+
+- **Contact:** [Sean.Mullins.Tech@gmail.com](mailto:Sean.Mullins.Tech@gmail.com) ·
+  [LinkedIn](https://www.linkedin.com/in/sean-mullins-192459167/)
+- **Support the research:** If the implementations, audit tooling, or visualizer
+  are useful, you can support further development through
+  [GitHub Sponsors](https://github.com/sponsors/Hexaven).

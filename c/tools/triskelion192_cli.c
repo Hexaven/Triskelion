@@ -98,7 +98,7 @@ static int benchmark(void) {
 
     double seconds = (double)(clock() - started) / CLOCKS_PER_SEC;
     double mib_per_second =
-        (TRISKELION_BENCHMARK_BLOCKS * 24.0 / (1024.0 * 1024.0)) /
+        ((double)TRISKELION_BENCHMARK_BLOCKS * 24.0 / (1024.0 * 1024.0)) /
         (seconds > 0.0 ? seconds : 1e-9);
     printf("[PERF] P_12 state throughput: %.1f MiB/s (sink=%016llx)\n",
            mib_per_second, (unsigned long long)state[0]);
