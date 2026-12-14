@@ -1,0 +1,19 @@
+[package]
+name = "triskelion192"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Experimental Triskelion-192 v3 permutation and duplex AEAD"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "triskelion192"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1

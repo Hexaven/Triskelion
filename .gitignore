@@ -1,0 +1,47 @@
+# CMake
+/build/
+/build-*/
+/cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+
+# XMake
+/.xmake/
+/build.windows/
+/build.linux/
+/build.macosx/
+/.cache/
+
+# C and C++ artifacts
+*.o
+*.obj
+*.a
+*.lib
+*.exe
+*.so
+*.dylib
+*.dll
+*.pdb
+*.d
+*.ilk
+*.exp
+compile_commands.json
+
+# Rust
+/rust/target/
+
+# Python
+__pycache__/
+*.py[cod]
+/.venv/
+/venv/
+
+# Editors and operating systems
+/.vscode/
+/.idea/
+*.swp
+.DS_Store
+Thumbs.db

@@ -1,0 +1,96 @@
+cmake_minimum_required(VERSION 3.16)
+
+project(triskelion VERSION 0.1.0 LANGUAGES C)
+
+include(CTest)
+include(CMakePackageConfigHelpers)
+
+option(TRISKELION_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+
+add_library(triskelion192 STATIC c/src/triskelion192.c)
+add_library(triskelion::triskelion192 ALIAS triskelion192)
+target_include_directories(triskelion192 PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/c/include>
+    $<INSTALL_INTERFACE:include>
+)
+target_compile_features(triskelion192 PUBLIC c_std_99)
+set_target_properties(triskelion192 PROPERTIES
+    C_EXTENSIONS OFF
+    C_STANDARD_REQUIRED ON
+)
+
+add_executable(triskelion192_cli c/tools/triskelion192_cli.c)
+target_link_libraries(triskelion192_cli PRIVATE triskelion192)
+set_target_properties(triskelion192_cli PROPERTIES
+    OUTPUT_NAME triskelion192
+    C_EXTENSIONS OFF
+    C_STANDARD_REQUIRED ON
+)
+
+if(MSVC)
+    target_compile_options(triskelion192 PRIVATE /W4)
+    target_compile_options(triskelion192_cli PRIVATE /W4)
+    if(TRISKELION_WARNINGS_AS_ERRORS)
+        target_compile_options(triskelion192 PRIVATE /WX)
+        target_compile_options(triskelion192_cli PRIVATE /WX)
+    endif()
+else()
+    target_compile_options(triskelion192 PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    target_compile_options(triskelion192_cli PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    if(TRISKELION_WARNINGS_AS_ERRORS)
+        target_compile_options(triskelion192 PRIVATE -Werror)
+        target_compile_options(triskelion192_cli PRIVATE -Werror)
+    endif()
+endif()
+
+if(BUILD_TESTING)
+    add_executable(triskelion192_tests tests/c/triskelion192_tests.c)
+    target_link_libraries(triskelion192_tests PRIVATE triskelion192)
+    set_target_properties(triskelion192_tests PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD_REQUIRED ON
+    )
+    if(MSVC)
+        target_compile_options(triskelion192_tests PRIVATE /W4)
+        if(TRISKELION_WARNINGS_AS_ERRORS)
+            target_compile_options(triskelion192_tests PRIVATE /WX)
+        endif()
+    else()
+        target_compile_options(triskelion192_tests PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion
+        )
+        if(TRISKELION_WARNINGS_AS_ERRORS)
+            target_compile_options(triskelion192_tests PRIVATE -Werror)
+        endif()
+    endif()
+    add_test(NAME triskelion192_tests COMMAND triskelion192_tests)
+endif()
+
+install(TARGETS triskelion192 triskelion192_cli
+    EXPORT triskelionTargets
+    ARCHIVE DESTINATION lib
+    RUNTIME DESTINATION bin
+    INCLUDES DESTINATION include
+)
+install(FILES c/include/triskelion192.h DESTINATION include)
+install(EXPORT triskelionTargets
+    FILE triskelionTargets.cmake
+    NAMESPACE triskelion::
+    DESTINATION lib/cmake/triskelion
+)
+
+configure_package_config_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/c/cmake/triskelionConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/triskelionConfig.cmake
+    INSTALL_DESTINATION lib/cmake/triskelion
+)
+write_basic_package_version_file(
+    ${CMAKE_CURRENT_BINARY_DIR}/triskelionConfigVersion.cmake
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion
+)
+install(FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/triskelionConfig.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/triskelionConfigVersion.cmake
+    DESTINATION lib/cmake/triskelion
+)

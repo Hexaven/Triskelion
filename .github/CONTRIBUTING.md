@@ -1,0 +1,43 @@
+# Contributing
+
+Changes to a cryptographic implementation should be reviewable as small,
+mechanical units. Do not mix a format change, round-function change, test
+rewrite, and performance rewrite in one commit.
+
+## Required checks
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+ctest --test-dir build --output-on-failure
+xmake config
+xmake
+xmake run triskelion192_tests
+python python/reference/triskelion192.py
+python -m unittest discover -s tests/python -v
+cargo test --manifest-path rust/Cargo.toml
+cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+pip install -r tools/audit/requirements.txt
+python tools/audit/triskelion_z3_audit.py --profile smoke
+```
+
+The C tests must pass with strict warnings. When available, also test with:
+
+- AddressSanitizer and UndefinedBehaviorSanitizer
+- GCC and Clang
+- a big-endian or sanitized endian-independent execution target
+- optimized and debug builds
+
+## Cryptographic changes
+
+For any change to constants, rounds, padding, domain separation, encoding, or
+tag handling:
+
+1. Explain the cryptanalytic motivation.
+2. Update the version.
+3. Replace or add fixed vectors.
+4. Update the C, Python, and Rust implementations.
+5. Re-run the inverse, cross-language, boundary, and tamper tests.
+6. Document that old ciphertext and tags are incompatible.
+
+Do not describe a test, benchmark, or SMT result as a security proof.
