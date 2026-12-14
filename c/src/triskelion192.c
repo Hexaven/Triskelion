@@ -40,7 +40,7 @@ static int ct_memcmp(const uint8_t *a, const uint8_t *b, size_t n) {
     return diff; /* 0 if equal, non-zero otherwise */
 }
 
-/* ==================== Core 192-Bit Permutation (v3) ==================== */
+/* ==================== Core 192-Bit Permutation ==================== */
 
 void triskelion192_fwd(uint64_t s[3], int rounds) {
     uint64_t a = s[0], b = s[1], c = s[2];

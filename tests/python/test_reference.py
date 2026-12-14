@@ -28,8 +28,8 @@ class Triskelion192Tests(unittest.TestCase):
     nonce = bytes(range(15, -1, -1))
 
     def test_fixed_vector(self):
-        ad = b"header:triskelion-v3"
-        plaintext = b"Triskelion-192 v3 Duplex Sponge AEAD test vector!"
+        ad = b"header:triskelion-192"
+        plaintext = b"Triskelion-192 Duplex Sponge AEAD test vector!"
         nonce, ciphertext, tag = TRISKELION192.aead_encrypt(
             self.key, plaintext, ad, self.nonce
         )
@@ -37,11 +37,11 @@ class Triskelion192Tests(unittest.TestCase):
         self.assertEqual(nonce, self.nonce)
         self.assertEqual(
             ciphertext.hex(),
-            "74d513e84712ebf2a5b54f68e329c867"
-            "837efbadff662e1d516666ac28246866"
-            "793324e90bd79d9dabe27eaeed6ab81756",
+            "db8bba25c31920dae0ebdba4dfa2a793"
+            "c80d880589beed2c669fa31bdffb9481"
+            "af7e7661089f34d896b3d5efec52",
         )
-        self.assertEqual(tag.hex(), "acca4fe8a8457ecb654b3cf171c077ac")
+        self.assertEqual(tag.hex(), "3733fb61f413d1eb3b79a506549f5cb1")
         self.assertEqual(
             TRISKELION192.aead_decrypt(
                 self.key, nonce, ciphertext, tag, ad

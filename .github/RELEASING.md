@@ -15,7 +15,8 @@ Before creating a release:
 7. Run the Z3 smoke audit; retain inconclusive results as inconclusive.
 8. Update `CHANGELOG.md`.
 9. Update the matching version in `CMakeLists.txt`, `xmake.lua`, and
-   `rust/Cargo.toml`.
+   `rust/Cargo.toml`; keep the public protocol version macros aligned with the
+   released format.
 
 ## Git tag
 

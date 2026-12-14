@@ -1,5 +1,5 @@
 """
-Triskelion-192 v3 — Reference Python 3 Implementation
+Triskelion-192 — Reference Python 3 Implementation
 Exact 192-bit Permutation + Duplex Sponge AEAD (128-bit key / nonce / tag)
 """
 
@@ -135,15 +135,15 @@ def aead_decrypt(key: bytes, nonce: bytes, ciphertext: bytes, tag: bytes,
 if __name__ == "__main__":
     key   = bytes(range(16))
     nonce = bytes(range(15, -1, -1))
-    ad    = b"header:triskelion-v3"
-    msg   = b"Triskelion-192 v3 Duplex Sponge AEAD test vector!"
+    ad    = b"header:triskelion-192"
+    msg   = b"Triskelion-192 Duplex Sponge AEAD test vector!"
 
     n, ct, tag = aead_encrypt(key, msg, ad=ad, nonce=nonce)
     assert ct.hex() == (
-        "74d513e84712ebf2a5b54f68e329c867"
-        "837efbadff662e1d516666ac28246866"
-        "793324e90bd79d9dabe27eaeed6ab81756"
+        "db8bba25c31920dae0ebdba4dfa2a793"
+        "c80d880589beed2c669fa31bdffb9481"
+        "af7e7661089f34d896b3d5efec52"
     )
-    assert tag.hex() == "acca4fe8a8457ecb654b3cf171c077ac"
+    assert tag.hex() == "3733fb61f413d1eb3b79a506549f5cb1"
     assert aead_decrypt(key, n, ct, tag, ad=ad) == msg
     print(f"[PASS] Python AEAD verified | Tag: {tag.hex()}")

@@ -1,4 +1,4 @@
-# Triskelion-192 v3 specification
+# Triskelion-192 specification
 
 This document is the implementation-oriented specification for the 192-bit
 Triskelion experimental permutation and its duplex AEAD mode. The byte and
@@ -46,7 +46,7 @@ Every operation is invertible. The inverse implementation in
 
 ## AEAD wire format
 
-Triskelion-192 v3 uses:
+Triskelion-192 uses:
 
 - 16-byte key
 - 16-byte nonce
@@ -85,17 +85,17 @@ T = (B XOR K0) || (C XOR K1)
 The ciphertext length equals the plaintext length; the tag is emitted
 separately.
 
-## Fixed version-3 vector
+## Fixed version-1 vector
 
 ```text
 key        = 000102030405060708090a0b0c0d0e0f
 nonce      = 0f0e0d0c0b0a09080706050403020100
-ad         = ASCII("header:triskelion-v3")
-plaintext  = ASCII("Triskelion-192 v3 Duplex Sponge AEAD test vector!")
-ciphertext = 74d513e84712ebf2a5b54f68e329c867
-             837efbadff662e1d516666ac28246866
-             793324e90bd79d9dabe27eaeed6ab81756
-tag        = acca4fe8a8457ecb654b3cf171c077ac
+ad         = ASCII("header:triskelion-192")
+plaintext  = ASCII("Triskelion-192 Duplex Sponge AEAD test vector!")
+ciphertext = db8bba25c31920dae0ebdba4dfa2a793
+             c80d880589beed2c669fa31bdffb9481
+             af7e7661089f34d896b3d5efec52
+tag        = 3733fb61f413d1eb3b79a506549f5cb1
 ```
 
 Any specification or implementation change that changes this vector is a

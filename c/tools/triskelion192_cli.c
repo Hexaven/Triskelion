@@ -48,9 +48,9 @@ static int check_aead(void) {
     const uint8_t nonce[TRISKELION192_NONCE_SIZE] = {
         15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0
     };
-    const uint8_t associated_data[] = "header:triskelion-v3";
+    const uint8_t associated_data[] = "header:triskelion-192";
     const uint8_t message[] =
-        "Triskelion-192 v3 Duplex Sponge AEAD test vector!";
+        "Triskelion-192 Duplex Sponge AEAD test vector!";
     uint8_t ciphertext[sizeof(message) - 1u];
     uint8_t plaintext[sizeof(message) - 1u];
     uint8_t tag[TRISKELION192_TAG_SIZE];

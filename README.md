@@ -19,6 +19,10 @@ dependency-free Rust implementations and a bounded full-width SMT audit.
 > replacement for AES-GCM, ChaCha20-Poly1305, or Ascon and must not protect
 > production data. "Post-quantum" is not claimed for the implementation.
 
+This is **protocol format version 1**, published as repository/package release
+**0.1.0**. The protocol version identifies the specified permutation and AEAD
+format; the semantic package version identifies the software release.
+
 ## Architecture overview
 
 The geometric language below is design inspiration, not a security argument.
@@ -73,7 +77,7 @@ knot geometry, or visual symmetry.
 
 ## Current specifications
 
-| Parameter | Triskelion-192 v3 | Triskelion-384 |
+| Parameter | Triskelion-192 | Triskelion-384 |
 | --- | --- | --- |
 | Internal state | 192 bits: \(3 \times 64\) bits | 384 bits: \(3 \times 128\) bits |
 | Rate / capacity | 64 / 128 bits | 128 / 256 bits |
@@ -194,7 +198,8 @@ partially overlapping buffers are unsupported.
 
 ## Review artifacts
 
-- [Specification and fixed vector](docs/specification.md)
+- [Triskelion-192 specification and fixed vector](docs/specification.md)
+- [Triskelion-384 specification and fixed vector](docs/specification-384.md)
 - [Security scope and limitations](.github/SECURITY.md)
 - [Contributor checks](.github/CONTRIBUTING.md)
 - [C conformance tests](tests/c/triskelion192_tests.c)
