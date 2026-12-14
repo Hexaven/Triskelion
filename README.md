@@ -260,6 +260,135 @@ int status = triskelion384_aead_decrypt(
     ciphertext, plaintext_length, tag, plaintext);
 ```
 
+## End-to-end usage
+
+AEAD only encrypts and authenticates a single record. A complete application
+must define how it stores the nonce, associated data, ciphertext length, and
+tag. Triskelion does not parse a file format or manage keys for you.
+
+Recommended research-record layout:
+
+```text
+protocol version | algorithm ID | nonce | ciphertext | tag
+```
+
+For this release, use `1` for the protocol version and separate algorithm IDs
+for `Triskelion-192` and `Triskelion-384`. Authenticate the version, algorithm
+ID, ciphertext length, and any other routing metadata as associated data. Keep
+the key outside the record.
+
+### 1. Obtain and store a key
+
+- Generate 16 bytes for Triskelion-192 or 32 bytes for Triskelion-384 from a
+  CSPRNG.
+- Store the key in an appropriate key store or secret-management system.
+- Keep distinct keys for independent applications, contexts, and algorithms.
+- Do not store the key alongside ciphertext in the same record.
+
+### 2. Create a nonce
+
+- Triskelion-192 and Triskelion-384 use 16-byte nonces.
+- A `(key, nonce)` pair must be unique across every encrypted record.
+- Prefer a managed counter or a unique random 128-bit value with an explicit
+  collision policy.
+- The implementation does not detect nonce reuse.
+
+### 3. Encrypt
+
+Pass every field that must not be changed without detection as associated
+data. The nonce is already bound by initialization, but application metadata
+such as version, algorithm ID, sender identity, or ciphertext length is not
+automatically serialized; the application must encode and authenticate it.
+
+### 4. Store or transmit
+
+Store or transmit the nonce, ciphertext, tag, and any encoding metadata
+together. Validate the protocol version, algorithm ID, and all lengths before
+allocating buffers or calling the library.
+
+### 5. Decrypt
+
+Decrypt into a private buffer and inspect the status before processing any
+plaintext. On authentication failure, discard the record. Do not retry
+different keys based on a public error; doing so may create an oracle.
+
+## Complete C example
+
+```c
+#include <stdint.h>
+#include <string.h>
+#include <triskelion192.h>
+
+int round_trip(const uint8_t key[TRISKELION192_KEY_SIZE],
+               const uint8_t nonce[TRISKELION192_NONCE_SIZE]) {
+    const uint8_t ad[] = {1, 0}; /* version 1, application ID 0 for Triskelion-192 */
+    const uint8_t plaintext[] = "research record";
+    const size_t length = sizeof(plaintext) - 1u;
+    uint8_t ciphertext[sizeof(plaintext) - 1u];
+    uint8_t recovered[sizeof(plaintext) - 1u];
+    uint8_t tag[TRISKELION192_TAG_SIZE];
+
+    triskelion192_aead_encrypt(
+        key, nonce, ad, sizeof(ad),
+        plaintext, length, ciphertext, tag);
+
+    int result = triskelion192_aead_decrypt(
+        key, nonce, ad, sizeof(ad),
+        ciphertext, length, tag, recovered);
+    if (result != TRISKELION192_OK) return 1;
+    return memcmp(recovered, plaintext, length) != 0;
+}
+```
+
+For Triskelion-384, use `triskelion384.h`, the 32-byte key/tag constants, and
+the matching `triskelion384_aead_*` calls.
+
+## Complete Python example
+
+```python
+import os
+
+from python.reference.triskelion192 import aead_encrypt, aead_decrypt
+
+key = os.urandom(16)
+associated_data = bytes((1, 0))  # version 1, application ID 0 for Triskelion-192
+plaintext = b"research record"
+
+nonce, ciphertext, tag = aead_encrypt(
+    key, plaintext, associated_data
+)
+recovered = aead_decrypt(
+    key, nonce, ciphertext, tag, associated_data
+)
+assert recovered == plaintext
+```
+
+For Triskelion-384, import
+`python.reference.triskelion384.aead384_encrypt` and
+`aead384_decrypt`, then use a 32-byte key.
+
+## Complete Rust example
+
+```rust
+use triskelion::triskelion384;
+
+fn round_trip(key: &[u8; 32], nonce: &[u8; 16]) -> Result<Vec<u8>, triskelion384::AuthError> {
+    let associated_data = [1, 2];
+    let plaintext = b"research record";
+    let (ciphertext, tag) =
+        triskelion384::encrypt(key, nonce, &associated_data, plaintext)?;
+    triskelion384::decrypt(key, nonce, &associated_data, &ciphertext, &tag)
+}
+```
+
+In this example byte `2` is an application-defined ID for Triskelion-384 and
+byte `1` is the record format version. They are deliberately application data;
+Triskelion does not define a universal wire container.
+
+> The examples demonstrate the API and cross-language record flow. They do not
+> supply a secure key store, nonce database, key rotation, transport protocol,
+> replay protection, or independent cryptographic assurance.
+
 ## Python and Rust examples
 
 Python:
