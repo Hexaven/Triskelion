@@ -59,7 +59,7 @@ static int test_permutation_edge_states(void) {
                 uint64_t original[3] = {
                     edge_words[first],
                     edge_words[second],
-                    edge_words[(first + second + rounds) % 8]
+                    edge_words[(first + second + (size_t)rounds) % 8u]
                 };
                 uint64_t state[3] = {original[0], original[1], original[2]};
                 triskelion192_fwd(state, rounds);

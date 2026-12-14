@@ -55,7 +55,7 @@ static int test_inverse_edge_states(void) {
                 triskelion_u128 original[3] = {
                     edge_words[first],
                     edge_words[second],
-                    edge_words[(first + second + (size_t)rounds) % 6]
+                    edge_words[(first + second + (size_t)rounds) % 6u]
                 };
                 triskelion_u128 state[3] = {
                     original[0], original[1], original[2]
