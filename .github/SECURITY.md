@@ -30,8 +30,9 @@ before maintainers have had a reasonable opportunity to assess it. Include:
 - No guarantee of constant-time multiplication on every target processor.
 - No formal verification of the inverse, sponge mode, or API.
 - No claims about post-quantum security.
-- 384-bit code is exploratory and does not share the C API or test maturity.
+- The C, Python, and Rust implementations are cross-checked but are not
+  substitutes for independent review.
 
-Statistical tests and the 16-bit SMT audit are useful checks, but they are not
-substitutes for differential, linear, algebraic, and mode-of-operation
-analysis on the specified 64-bit and 128-bit primitives.
+Statistical tests and the bounded full-width SMT audit are useful checks, but
+they are not substitutes for deeper differential, linear, algebraic, and
+mode-of-operation analysis on the 64-bit and 128-bit primitives.

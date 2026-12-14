@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Triskelion — C₃ Geometric Synthesis</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #070b12;
+      color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    .badge {
+      position: fixed; top: 16px; left: 16px;
+      padding: 8px 14px; border-radius: 999px;
+      background: rgba(13, 19, 31, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      backdrop-filter: blur(8px);
+      font-size: 13px; letter-spacing: 0.02em;
+    }
+    .controls {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+      padding: 8px 12px; border-radius: 12px;
+      background: rgba(13, 19, 31, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      backdrop-filter: blur(8px);
+    }
+    button {
+      background: #162133; color: #e6edf3;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 8px; padding: 7px 12px; font-size: 12px;
+      cursor: pointer; transition: background 0.15s;
+    }
+    button:hover { background: #22324d; }
+    button.accent { background: #0f766e; border-color: #14b8a6; }
+    button.accent:hover { background: #115e59; }
+    button:disabled { opacity: 0.55; cursor: wait; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div class="badge">C₃ Geometric Synthesis · Single (2,3) Trefoil · Not a Security Proof</div>
+  <div class="controls">
+    <button id="btnPlay">Pause</button>
+    <button id="btn3D">3D Triskelion</button>
+    <button id="btnTop">Top-Down</button>
+    <button id="btnEye">Inspect Eye</button>
+    <button id="btnPng" class="accent">Save PNG</button>
+    <button id="btnRec" class="accent">Record 6s 360° Loop</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const SCALE = 0.105;
+    const FLOOR_Y = -2.85;
+
+    /* ---------- Scene, Camera, Renderer ---------- */
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070b12);
+    scene.fog = new THREE.FogExp2(0x070b12, 0.032);
+
+    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(6.4, 4.1, 6.4);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      preserveDrawingBuffer: true
+    });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, -0.35, 0);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const keyLight = new THREE.DirectionalLight(0xfff6d6, 1.4);
+    keyLight.position.set(6, 10, 6);
+    scene.add(keyLight);
+    const rimLight = new THREE.PointLight(0x38bdf8, 1.6, 25);
+    rimLight.position.set(-5, 3, -5);
+    scene.add(rimLight);
+
+    /* ---------- 1. RK4 C3 Lorenz Triskelion Integration ---------- */
+    function lorenzDeriv(x, y, z) {
+      return [10 * (y - x), x * (28 - z) - y, x * y - (8 / 3) * z];
+    }
+
+    function integrateRibbon(seed, phaseOffset, warmup = 800, steps = 1800, dt = 0.004) {
+      let [x, y, z] = seed;
+      const stepRK4 = () => {
+        const [k1x, k1y, k1z] = lorenzDeriv(x, y, z);
+        const [k2x, k2y, k2z] = lorenzDeriv(x + 0.5*dt*k1x, y + 0.5*dt*k1y, z + 0.5*dt*k1z);
+        const [k3x, k3y, k3z] = lorenzDeriv(x + 0.5*dt*k2x, y + 0.5*dt*k2y, z + 0.5*dt*k2z);
+        const [k4x, k4y, k4z] = lorenzDeriv(x + dt*k3x, y + dt*k3y, z + dt*k3z);
+        x += (dt / 6) * (k1x + 2*k2x + 2*k3x + k4x);
+        y += (dt / 6) * (k1y + 2*k2y + 2*k3y + k4y);
+        z += (dt / 6) * (k1z + 2*k2z + 2*k3z + k4z);
+      };
+
+      for (let i = 0; i < warmup; i++) stepRK4();
+
+      const pts3D = [];
+      const ptsFloor = [];
+      let theta = Math.atan2(y, x);
+      let px = x, py = y;
+
+      for (let i = 0; i < steps; i++) {
+        stepRK4();
+        const dTheta = Math.atan2(px * y - py * x, px * x + py * y);
+        theta += dTheta;
+        px = x; py = y;
+
+        const r = Math.hypot(x, y);
+        const phi = (2 / 3) * theta + phaseOffset;
+        const X = SCALE * r * Math.cos(phi);
+        const Y = SCALE * (z - 27);
+        const Z = SCALE * r * Math.sin(phi);
+        pts3D.push(new THREE.Vector3(X, Y, Z));
+        ptsFloor.push(new THREE.Vector3(X, FLOOR_Y + 0.015, Z));
+      }
+      return { pts3D, ptsFloor };
+    }
+
+    const tierSeeds = [
+      [0.12, 0.15, 20.0],
+      [-5.4, -5.2, 22.5],
+      [6.1, 5.8, 25.2]
+    ];
+    const tierColors = [0x38e8ff, 0x22d39c, 0x818cf8];
+    const ribbons = [];
+
+    for (let tier = 0; tier < 3; tier++) {
+      for (let arm = 0; arm < 3; arm++) {
+        const phase = (arm * 2 * Math.PI) / 3;
+        const { pts3D, ptsFloor } = integrateRibbon(tierSeeds[tier], phase);
+        ribbons.push({ pts3D, ptsFloor, color: tierColors[tier] });
+
+        const lineMat = new THREE.LineBasicMaterial({
+          color: tierColors[tier], transparent: true, opacity: 0.72
+        });
+        scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts3D), lineMat));
+
+        const shadowMat = new THREE.LineBasicMaterial({
+          color: 0xa78bfa, transparent: true, opacity: 0.24
+        });
+        scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ptsFloor), shadowMat));
+      }
+    }
+
+    /* ---------- 2. Collision-Free (2,3)-Torus Trefoil Knot ---------- */
+    const knotPts = [];
+    const KNOT_STEPS = 320;
+    for (let i = 0; i < KNOT_STEPS; i++) {
+      const t = (i / KNOT_STEPS) * Math.PI * 2;
+      const th = 2 * t + Math.PI / 6;
+      const rk = SCALE * (25 + 13 * Math.cos(3 * t));
+      knotPts.push(new THREE.Vector3(
+        rk * Math.cos(th),
+        -11 * SCALE * Math.sin(3 * t),
+        rk * Math.sin(th)
+      ));
+    }
+    const knotCurve = new THREE.CatmullRomCurve3(knotPts, true, "centripetal");
+    const knotMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(knotCurve, 360, 0.082, 18, true),
+      new THREE.MeshStandardMaterial({
+        color: 0xffe97d,
+        emissive: 0xfacc15,
+        emissiveIntensity: 0.45,
+        roughness: 0.22,
+        metalness: 0.15
+      })
+    );
+    scene.add(knotMesh);
+
+    /* ---------- 3. Three Hollow Spiral Eye Anchors ---------- */
+    const eyeColors = [0xf472b6, 0x7dd3fc, 0x6ee7b7];
+    for (let k = 0; k < 3; k++) {
+      const phi = Math.PI / 6 + (k * 2 * Math.PI) / 3;
+      const rEye = 12 * SCALE;
+      const eye = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 24, 24),
+        new THREE.MeshStandardMaterial({
+          color: eyeColors[k],
+          emissive: eyeColors[k],
+          emissiveIntensity: 0.85,
+          transparent: true,
+          opacity: 0.88
+        })
+      );
+      eye.position.set(rEye * Math.cos(phi), 0, rEye * Math.sin(phi));
+      scene.add(eye);
+    }
+
+    /* ---------- 4. Dark Holographic Projection Grid Floor ---------- */
+    const grid = new THREE.GridHelper(11, 22, 0x334155, 0x1e293b);
+    grid.position.y = FLOOR_Y;
+    scene.add(grid);
+
+    /* ---------- 5. Gliding White Particles + Floor Shadows ---------- */
+    const particles = [];
+    for (let i = 0; i < 6; i++) {
+      const ribbon = ribbons[i % ribbons.length];
+      const dot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      const shadowDot = new THREE.Mesh(
+        new THREE.CircleGeometry(0.08, 16),
+        new THREE.MeshBasicMaterial({ color: ribbon.color, side: THREE.DoubleSide })
+      );
+      shadowDot.rotation.x = -Math.PI / 2;
+      scene.add(dot, shadowDot);
+      particles.push({ ribbon, dot, shadowDot, idx: (i * 290) % ribbon.pts3D.length });
+    }
+
+    /* ---------- Camera Presets & Animation Loop ---------- */
+    let playing = true;
+    let recordingOrbit = false;
+    let recordStart = 0;
+
+    function setView(pos, target) {
+      camera.position.set(...pos);
+      controls.target.set(...target);
+      controls.update();
+    }
+
+    document.getElementById("btnPlay").onclick = (e) => {
+      playing = !playing;
+      e.target.textContent = playing ? "Pause" : "Play";
+    };
+    document.getElementById("btn3D").onclick  = () => setView([6.4, 4.1, 6.4], [0, -0.35, 0]);
+    document.getElementById("btnTop").onclick = () => setView([0.01, 11.2, 0.01], [0, -0.4, 0]);
+    document.getElementById("btnEye").onclick = () => setView([3.6, 1.4, 2.2], [1.09, 0, 0.63]);
+
+    /* Save high-res PNG snapshot */
+    document.getElementById("btnPng").onclick = () => {
+      renderer.render(scene, camera);
+      const a = document.createElement("a");
+      a.download = "triskelion-hero.png";
+      a.href = renderer.domElement.toDataURL("image/png");
+      a.click();
+    };
+
+    /* Record seamless 6-second 360-degree WebM turntable */
+    document.getElementById("btnRec").onclick = (e) => {
+      const btn = e.target;
+      btn.disabled = true;
+      btn.textContent = "Recording 360°...";
+      const stream = renderer.domElement.captureStream(60);
+      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+        ? "video/webm;codecs=vp9" : "video/webm";
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+      const chunks = [];
+      rec.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+      rec.onstop = () => {
+        const blob = new Blob(chunks, { type: "video/webm" });
+        const a = document.createElement("a");
+        a.download = "triskelion-hero.webm";
+        a.href = URL.createObjectURL(blob);
+        a.click();
+        recordingOrbit = false;
+        btn.disabled = false;
+        btn.textContent = "Record 6s 360° Loop";
+      };
+      recordingOrbit = true;
+      recordStart = performance.now();
+      rec.start();
+      setTimeout(() => rec.stop(), 6000);
+    };
+
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      if (playing) {
+        for (const p of particles) {
+          p.idx = (p.idx + 1.5) % p.ribbon.pts3D.length;
+          const k = Math.floor(p.idx);
+          p.dot.position.copy(p.ribbon.pts3D[k]);
+          p.shadowDot.position.copy(p.ribbon.ptsFloor[k]);
+        }
+      }
+      if (recordingOrbit) {
+        const u = Math.min((now - recordStart) / 6000, 1);
+        const ang = u * Math.PI * 2 + Math.PI / 4;
+        camera.position.set(8.8 * Math.cos(ang), 4.0, 8.8 * Math.sin(ang));
+        controls.target.set(0, -0.35, 0);
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

@@ -21,7 +21,7 @@ interpreted as a production-stability or security guarantee.
 - Fixed C/Python/Rust interoperability vectors for both variants.
 - Boundary-length, in-place, authentication-failure, inverse, and tamper tests.
 - CMake and XMake build definitions.
-- Bounded 16-bit Z3 historical regression audit with optional v1/v2 checks.
+- Bounded full-width Z3 audit for the current Triskelion-192 and Triskelion-384 rounds.
 - Linux, macOS, and Windows CI plus sanitizers, Rust checks, and Python tests.
 - Specification, security policy, contribution guide, and architecture diagram.
 - `MIT OR Apache-2.0` dual licensing.
