@@ -18,6 +18,7 @@ interpreted as a production-stability or security guarantee.
 - Triskelion-192 Python reference implementation.
 - Exploratory Triskelion-384 Python implementation.
 - Dependency-free Rust library covering Triskelion-192 and Triskelion-384.
+- CMake-installed and Rust path-dependency consumer examples.
 - Fixed C/Python/Rust interoperability vectors for both variants.
 - Boundary-length, in-place, authentication-failure, inverse, and tamper tests.
 - CMake and XMake build definitions.

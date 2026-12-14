@@ -17,6 +17,7 @@ target_compile_features(triskelion192 PUBLIC c_std_99)
 set_target_properties(triskelion192 PROPERTIES
     C_EXTENSIONS OFF
     C_STANDARD_REQUIRED ON
+    POSITION_INDEPENDENT_CODE ON
 )
 
 add_library(triskelion384 STATIC c/src/triskelion384.c)
@@ -29,6 +30,7 @@ target_compile_features(triskelion384 PUBLIC c_std_99)
 set_target_properties(triskelion384 PROPERTIES
     C_EXTENSIONS OFF
     C_STANDARD_REQUIRED ON
+    POSITION_INDEPENDENT_CODE ON
 )
 
 add_executable(triskelion192_cli c/tools/triskelion192_cli.c)

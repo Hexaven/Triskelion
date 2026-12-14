@@ -47,6 +47,30 @@ static int test_permutation_inverse(void) {
     return 0;
 }
 
+static int test_permutation_edge_states(void) {
+    const uint64_t edge_words[8] = {
+        0, UINT64_MAX, 1, UINT64_C(1) << 63,
+        0x0123456789ABCDEFULL, 0xFEDCBA9876543210ULL,
+        0xAAAAAAAAAAAAAAAAULL, 0x5555555555555555ULL
+    };
+    for (size_t first = 0; first < 8; first++) {
+        for (size_t second = 0; second < 8; second++) {
+            for (int rounds = 0; rounds <= 15; rounds++) {
+                uint64_t original[3] = {
+                    edge_words[first],
+                    edge_words[second],
+                    edge_words[(first + second + rounds) % 8]
+                };
+                uint64_t state[3] = {original[0], original[1], original[2]};
+                triskelion192_fwd(state, rounds);
+                triskelion192_inv(state, rounds);
+                CHECK(memcmp(state, original, sizeof(state)) == 0);
+            }
+        }
+    }
+    return 0;
+}
+
 static int test_fixed_vector(void) {
     static const uint8_t associated_data[] = "header:triskelion-192";
     static const uint8_t plaintext[] =
@@ -200,6 +224,7 @@ static int test_in_place_and_empty(void) {
 
 int main(void) {
     CHECK(test_permutation_inverse() == 0);
+    CHECK(test_permutation_edge_states() == 0);
     CHECK(test_fixed_vector() == 0);
     CHECK(test_boundary_lengths() == 0);
     CHECK(test_authentication_failures() == 0);

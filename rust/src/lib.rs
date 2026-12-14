@@ -1,4 +1,4 @@
-//! Experimental Triskelion-192 permutation and duplex AEAD.
+//! Experimental Triskelion-192 and Triskelion-384 permutations and duplex AEAD.
 //!
 //! This crate is an independently implemented research/reference library.
 //! It has not undergone the cryptanalysis required for production use.

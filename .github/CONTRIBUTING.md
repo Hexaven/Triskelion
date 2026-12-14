@@ -33,6 +33,10 @@ The C tests must pass with strict warnings. When available, also test with:
 - a big-endian or sanitized endian-independent execution target
 - optimized and debug builds
 
+For cryptographic work, report the exact implementation, input generator,
+round count, compiler/tool version, optimization level, and hardware model.
+Do not submit timing or statistical results without reproduction instructions.
+
 ## Cryptographic changes
 
 For any change to constants, rounds, padding, domain separation, encoding, or

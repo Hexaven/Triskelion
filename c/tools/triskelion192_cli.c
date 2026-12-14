@@ -87,7 +87,7 @@ static int check_aead(void) {
     return 0;
 }
 
-static int benchmark(void) {
+static int benchmark_permutation(void) {
     uint64_t state[3] = {1, 2, 3};
     clock_t started = clock();
 
@@ -102,6 +102,40 @@ static int benchmark(void) {
         (seconds > 0.0 ? seconds : 1e-9);
     printf("[PERF] P_12 state throughput: %.1f MiB/s (sink=%016llx)\n",
            mib_per_second, (unsigned long long)state[0]);
+    return 0;
+}
+
+static int benchmark_aead(void) {
+    const uint8_t key[TRISKELION192_KEY_SIZE] = {
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+    };
+    const uint8_t nonce[TRISKELION192_NONCE_SIZE] = {
+        15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0
+    };
+    const uint8_t associated_data[] = "triskelion-benchmark";
+    const size_t message_len = 4096;
+    const uint64_t iterations = 20000;
+    uint8_t message[4096];
+    uint8_t ciphertext[4096];
+    uint8_t tag[TRISKELION192_TAG_SIZE];
+
+    for (size_t i = 0; i < message_len; i++) {
+        message[i] = (uint8_t)(i * 17u + 3u);
+    }
+    clock_t started = clock();
+    for (uint64_t i = 0; i < iterations; i++) {
+        triskelion192_aead_encrypt(
+            key, nonce, associated_data, sizeof(associated_data) - 1u,
+            message, message_len, ciphertext, tag
+        );
+        message[0] ^= ciphertext[0];
+    }
+    double seconds = (double)(clock() - started) / CLOCKS_PER_SEC;
+    double mib_per_second =
+        ((double)iterations * (double)message_len / (1024.0 * 1024.0)) /
+        (seconds > 0.0 ? seconds : 1e-9);
+    printf("[PERF] AEAD encrypt 4096-byte messages: %.1f MiB/s (sink=%02x)\n",
+           mib_per_second, tag[0]);
     return 0;
 }
 
@@ -153,7 +187,7 @@ static int parse_rounds(const char *text, int *rounds) {
 
 static void usage(const char *program) {
     fprintf(stderr,
-            "Usage: %s [--self-test | --benchmark | --stream ROUNDS]\n"
+            "Usage: %s [--self-test | --benchmark | --benchmark-aead | --stream ROUNDS]\n"
             "       ROUNDS must be in 1..4096 for --stream.\n",
             program);
 }
@@ -163,7 +197,10 @@ int main(int argc, char **argv) {
         return check_bijection() || check_aead();
     }
     if (argc == 2 && strcmp(argv[1], "--benchmark") == 0) {
-        return benchmark();
+        return benchmark_permutation();
+    }
+    if (argc == 2 && strcmp(argv[1], "--benchmark-aead") == 0) {
+        return benchmark_aead();
     }
     if (argc == 3 && strcmp(argv[1], "--stream") == 0) {
         int rounds;

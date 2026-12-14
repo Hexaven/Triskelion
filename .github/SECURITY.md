@@ -28,7 +28,9 @@ before maintainers have had a reasonable opportunity to assess it. Include:
 - No formal AEAD security proof for the exact construction.
 - No guaranteed nonce-misuse resistance.
 - No guarantee of constant-time multiplication on every target processor.
-- No formal verification of the inverse, sponge mode, or API.
+- No end-to-end proof-carrying verification of the C inverse, sponge mode, or
+  API. The C code is nevertheless checked with sanitizers, Clang static
+  analysis, strict warnings, edge-state inverse properties, and KATs.
 - No claims about post-quantum security.
 - The C, Python, and Rust implementations are cross-checked but are not
   substitutes for independent review.
