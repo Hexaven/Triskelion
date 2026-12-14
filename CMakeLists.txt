@@ -6,6 +6,17 @@ include(CTest)
 include(CMakePackageConfigHelpers)
 
 option(TRISKELION_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(TRISKELION384_PORTABLE_MUL "Force portable C99 64x64-to-128 multiply" OFF)
+
+if(MSVC)
+    add_compile_options(
+        $<$<CONFIG:Release>:/O2>
+        $<$<CONFIG:Release>:/Ob2>
+        $<$<CONFIG:Release>:/Oi>
+    )
+else()
+    add_compile_options($<$<CONFIG:Release>:-O3>)
+endif()
 
 add_library(triskelion192 STATIC c/src/triskelion192.c)
 add_library(triskelion::triskelion192 ALIAS triskelion192)
@@ -32,6 +43,9 @@ set_target_properties(triskelion384 PROPERTIES
     C_STANDARD_REQUIRED ON
     POSITION_INDEPENDENT_CODE ON
 )
+if(TRISKELION384_PORTABLE_MUL)
+    target_compile_definitions(triskelion384 PRIVATE TRISKELION384_PORTABLE_MUL)
+endif()
 
 add_executable(triskelion192_cli c/tools/triskelion192_cli.c)
 target_link_libraries(triskelion192_cli PRIVATE triskelion192)
@@ -41,23 +55,37 @@ set_target_properties(triskelion192_cli PROPERTIES
     C_STANDARD_REQUIRED ON
 )
 
+add_executable(triskelion384_bench c/tools/triskelion384_bench.c)
+target_link_libraries(triskelion384_bench PRIVATE triskelion384)
+set_target_properties(triskelion384_bench PROPERTIES
+    C_EXTENSIONS OFF
+    C_STANDARD_REQUIRED ON
+)
+if(TRISKELION384_PORTABLE_MUL)
+    target_compile_definitions(triskelion384_bench PRIVATE TRISKELION384_PORTABLE_MUL)
+endif()
+
 if(MSVC)
     target_compile_options(triskelion192 PRIVATE /W4)
     target_compile_options(triskelion384 PRIVATE /W4)
     target_compile_options(triskelion192_cli PRIVATE /W4)
+    target_compile_options(triskelion384_bench PRIVATE /W4)
     if(TRISKELION_WARNINGS_AS_ERRORS)
         target_compile_options(triskelion192 PRIVATE /WX)
         target_compile_options(triskelion384 PRIVATE /WX)
         target_compile_options(triskelion192_cli PRIVATE /WX)
+        target_compile_options(triskelion384_bench PRIVATE /WX)
     endif()
 else()
     target_compile_options(triskelion192 PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(triskelion384 PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(triskelion192_cli PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    target_compile_options(triskelion384_bench PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     if(TRISKELION_WARNINGS_AS_ERRORS)
         target_compile_options(triskelion192 PRIVATE -Werror)
         target_compile_options(triskelion384 PRIVATE -Werror)
         target_compile_options(triskelion192_cli PRIVATE -Werror)
+        target_compile_options(triskelion384_bench PRIVATE -Werror)
     endif()
 endif()
 
@@ -105,7 +133,7 @@ if(BUILD_TESTING)
     add_test(NAME triskelion384_tests COMMAND triskelion384_tests)
 endif()
 
-install(TARGETS triskelion192 triskelion384 triskelion192_cli
+install(TARGETS triskelion192 triskelion384 triskelion192_cli triskelion384_bench
     EXPORT triskelionTargets
     ARCHIVE DESTINATION lib
     RUNTIME DESTINATION bin

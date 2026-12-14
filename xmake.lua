@@ -7,6 +7,22 @@ if is_plat("windows") then
     add_cflags("/TC", "/WX")
 end
 
+if is_mode("release") then
+    add_defines("NDEBUG")
+    if is_plat("windows") then
+        add_cflags("/O2", "/Ob2", "/Oi")
+    else
+        add_cflags("-O3")
+    end
+end
+
+option("portable-384-mul")
+    set_default(false)
+    set_showmenu(true)
+    set_description("Force portable C99 64x64-to-128 multiplication")
+    add_defines("TRISKELION384_PORTABLE_MUL")
+option_end()
+
 target("triskelion192")
     set_kind("static")
     add_files("c/src/triskelion192.c")
@@ -26,6 +42,14 @@ target("triskelion384")
     add_files("c/src/triskelion384.c")
     add_includedirs("c/include", {public = true})
     add_headerfiles("c/include/(triskelion384.h)")
+    add_options("portable-384-mul")
+target_end()
+
+target("triskelion384_bench")
+    set_kind("binary")
+    add_deps("triskelion384")
+    add_files("c/tools/triskelion384_bench.c")
+    add_options("portable-384-mul")
 target_end()
 
 target("triskelion192_tests")

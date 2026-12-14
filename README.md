@@ -131,6 +131,8 @@ xmake run triskelion192_cli --self-test
 | Build and run all C tests | `xmake test` |
 | Benchmark Triskelion-192 permutation | `xmake run triskelion192_cli --benchmark` |
 | Benchmark Triskelion-192 AEAD | `xmake run triskelion192_cli --benchmark-aead` |
+| Benchmark Triskelion-384 permutation | `xmake run triskelion384_bench` |
+| Benchmark Triskelion-384 AEAD | `xmake run triskelion384_bench --aead` |
 | Run Triskelion-192 C self-test | `xmake run triskelion192_cli --self-test` |
 | Run Python 192 fixed vector | `python python/reference/triskelion192.py` |
 | Run Python 384 fixed vector | `python python/reference/triskelion384.py` |
@@ -490,6 +492,7 @@ xmake config -m release
 xmake
 xmake run triskelion192_cli --benchmark
 xmake run triskelion192_cli --benchmark-aead
+xmake run triskelion384_bench
 xmake run triskelion192_cli --stream 4 | RNG_test stdin64 -tlmax 1GB
 ```
 
@@ -498,6 +501,37 @@ some implementation or diffusion failures. They do not compare cryptographic
 strength. AES-GCM, ChaCha20-Poly1305, and Ascon currently have much stronger
 engineering maturity, hardware/software ecosystem support, published
 cryptanalysis, and deployment history.
+
+Triskelion-384's 64-by-64-to-128 multiply uses `__int128` on capable GCC/Clang
+targets and `_umul128` on MSVC x64, with a portable C99 fallback. Compare the
+selected target locally rather than assuming a fixed speedup:
+
+```sh
+xmake f -c -m release -y
+xmake
+xmake run triskelion384_bench
+xmake run triskelion384_bench --aead
+
+xmake f -c -m release --portable-384-mul=y -y
+xmake
+xmake run triskelion384_bench
+xmake run triskelion384_bench --aead
+```
+
+On the current MSVC x64 release machine, repeated explicitly optimized runs
+measured 277.4–280.0 MiB/s (10.0–10.1 cycles/byte) for raw P15 with
+`_umul128`, versus 210.5–213.4 MiB/s (13.1–13.2 cycles/byte) for portable
+C99. The 4096-byte AEAD path measured 139.5–139.8 MiB/s (19.9–20.0
+cycles/byte) versus 109.7–110.8 MiB/s (25.1–25.4 cycles/byte). These are local
+single-runner measurements, not cross-platform claims; CMake and XMake release
+builds explicitly enable optimization.
+
+The current optimized C path has no helper calls inside the P15 round body on
+MSVC x64: 128-bit helpers are inlined and the native multiply emits hardware
+`mul` instructions. Further gains are likely to require architecture-specific
+parallelism, carefully benchmarked compiler options, or a dedicated optimized
+384-bit implementation; they should not be inferred from source-level changes
+alone.
 
 ### Quantum-security scope
 

@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+#if defined(_MSC_VER) && defined(_M_X64)
+#include <intrin.h>
+#endif
+
 #define U128_INITIALIZER(LOW, HIGH) { (LOW), (HIGH) }
 
 static const triskelion_u128 TRISK384_PHI = U128_INITIALIZER(
@@ -77,6 +81,21 @@ static triskelion_u128 u128_rotr(triskelion_u128 value, int shift) {
 }
 
 static triskelion_u128 mul64_full(uint64_t a, uint64_t b) {
+#if defined(__SIZEOF_INT128__) && !defined(TRISKELION384_PORTABLE_MUL)
+    __extension__ typedef unsigned __int128 wide_uint128;
+    wide_uint128 product = (wide_uint128)a * (wide_uint128)b;
+    triskelion_u128 result = {
+        (uint64_t)product,
+        (uint64_t)(product >> 64)
+    };
+    return result;
+#elif defined(_MSC_VER) && defined(_M_X64) && \
+      !defined(TRISKELION384_PORTABLE_MUL)
+    uint64_t high;
+    uint64_t low = _umul128(a, b, &high);
+    triskelion_u128 result = {low, high};
+    return result;
+#else
     uint64_t a0 = (uint32_t)a;
     uint64_t a1 = a >> 32;
     uint64_t b0 = (uint32_t)b;
@@ -92,6 +111,7 @@ static triskelion_u128 mul64_full(uint64_t a, uint64_t b) {
         high + (temp >> 32) + a1 * b1
     };
     return result;
+#endif
 }
 
 static triskelion_u128 u128_mul(triskelion_u128 a, triskelion_u128 b) {
@@ -117,11 +137,12 @@ static triskelion_u128 force_odd(triskelion_u128 value) {
 
 void triskelion384_fwd(triskelion_u128 state[3], int rounds) {
     triskelion_u128 a = state[0], b = state[1], c = state[2];
+    triskelion_u128 rc = TRISK384_PHI;
+    int phase = 0;
     for (int r = 0; r < rounds; r++) {
-        const int al = TRISK384_ROTS[r % 3][0];
-        const int be = TRISK384_ROTS[r % 3][1];
-        const int ga = TRISK384_ROTS[r % 3][2];
-        const triskelion_u128 rc = u128_small_mul(TRISK384_PHI, r + 1);
+        const int al = TRISK384_ROTS[phase][0];
+        const int be = TRISK384_ROTS[phase][1];
+        const int ga = TRISK384_ROTS[phase][2];
 
         a = u128_add(u128_add(a, b), rc);
         a = u128_xor(a, u128_rotl(c, al));
@@ -135,6 +156,8 @@ void triskelion384_fwd(triskelion_u128 state[3], int rounds) {
         a = b;
         b = c;
         c = temp;
+        rc = u128_add(rc, TRISK384_PHI);
+        if (++phase == 3) phase = 0;
     }
     state[0] = a;
     state[1] = b;
@@ -142,12 +165,14 @@ void triskelion384_fwd(triskelion_u128 state[3], int rounds) {
 }
 
 void triskelion384_inv(triskelion_u128 state[3], int rounds) {
+    if (rounds <= 0) return;
     triskelion_u128 a = state[0], b = state[1], c = state[2];
+    triskelion_u128 rc = u128_small_mul(TRISK384_PHI, rounds);
+    int phase = rounds > 0 ? (rounds - 1) % 3 : 0;
     for (int r = rounds - 1; r >= 0; r--) {
-        const int al = TRISK384_ROTS[r % 3][0];
-        const int be = TRISK384_ROTS[r % 3][1];
-        const int ga = TRISK384_ROTS[r % 3][2];
-        const triskelion_u128 rc = u128_small_mul(TRISK384_PHI, r + 1);
+        const int al = TRISK384_ROTS[phase][0];
+        const int be = TRISK384_ROTS[phase][1];
+        const int ga = TRISK384_ROTS[phase][2];
         triskelion_u128 temp = c;
 
         c = b;
@@ -160,6 +185,8 @@ void triskelion384_inv(triskelion_u128 state[3], int rounds) {
         c = u128_sub(c, u128_mul(fold(a, 59), force_odd(fold(b, 67))));
         a = u128_xor(a, u128_rotl(c, al));
         a = u128_sub(u128_sub(a, b), rc);
+        rc = u128_sub(rc, TRISK384_PHI);
+        if (phase-- == 0) phase = 2;
     }
     state[0] = a;
     state[1] = b;
