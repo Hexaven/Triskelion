@@ -137,11 +137,12 @@ static triskelion_u128 force_odd(triskelion_u128 value) {
 
 void triskelion384_fwd(triskelion_u128 state[3], int rounds) {
     triskelion_u128 a = state[0], b = state[1], c = state[2];
+    triskelion_u128 rc = TRISK384_PHI;
+    int phase = 0;
     for (int r = 0; r < rounds; r++) {
-        const int al = TRISK384_ROTS[r % 3][0];
-        const int be = TRISK384_ROTS[r % 3][1];
-        const int ga = TRISK384_ROTS[r % 3][2];
-        const triskelion_u128 rc = u128_small_mul(TRISK384_PHI, r + 1);
+        const int al = TRISK384_ROTS[phase][0];
+        const int be = TRISK384_ROTS[phase][1];
+        const int ga = TRISK384_ROTS[phase][2];
 
         a = u128_add(u128_add(a, b), rc);
         a = u128_xor(a, u128_rotl(c, al));
@@ -155,6 +156,8 @@ void triskelion384_fwd(triskelion_u128 state[3], int rounds) {
         a = b;
         b = c;
         c = temp;
+        rc = u128_add(rc, TRISK384_PHI);
+        if (++phase == 3) phase = 0;
     }
     state[0] = a;
     state[1] = b;
@@ -162,12 +165,14 @@ void triskelion384_fwd(triskelion_u128 state[3], int rounds) {
 }
 
 void triskelion384_inv(triskelion_u128 state[3], int rounds) {
+    if (rounds <= 0) return;
     triskelion_u128 a = state[0], b = state[1], c = state[2];
+    triskelion_u128 rc = u128_small_mul(TRISK384_PHI, rounds);
+    int phase = rounds > 0 ? (rounds - 1) % 3 : 0;
     for (int r = rounds - 1; r >= 0; r--) {
-        const int al = TRISK384_ROTS[r % 3][0];
-        const int be = TRISK384_ROTS[r % 3][1];
-        const int ga = TRISK384_ROTS[r % 3][2];
-        const triskelion_u128 rc = u128_small_mul(TRISK384_PHI, r + 1);
+        const int al = TRISK384_ROTS[phase][0];
+        const int be = TRISK384_ROTS[phase][1];
+        const int ga = TRISK384_ROTS[phase][2];
         triskelion_u128 temp = c;
 
         c = b;
@@ -180,6 +185,8 @@ void triskelion384_inv(triskelion_u128 state[3], int rounds) {
         c = u128_sub(c, u128_mul(fold(a, 59), force_odd(fold(b, 67))));
         a = u128_xor(a, u128_rotl(c, al));
         a = u128_sub(u128_sub(a, b), rc);
+        rc = u128_sub(rc, TRISK384_PHI);
+        if (phase-- == 0) phase = 2;
     }
     state[0] = a;
     state[1] = b;

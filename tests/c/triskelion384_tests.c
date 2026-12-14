@@ -69,6 +69,45 @@ static int test_inverse_edge_states(void) {
     return 0;
 }
 
+static int test_paper_kats(void) {
+    triskelion_u128 state[3] = {{0, 0}, {0, 0}, {0, 0}};
+    const triskelion_u128 expected_state[3] = {
+        {0x5F246012D1C55DB8ULL, 0x2B7576579B9EBB60ULL},
+        {0x9DDEE542837E1B16ULL, 0x0A39A1B48843C471ULL},
+        {0x22399DCD63F070F4ULL, 0x23C335029D4D5D2CULL}
+    };
+    static const uint8_t ad[] = "header:triskelion-384";
+    static const uint8_t plaintext[] =
+        "Triskelion-384 Duplex Sponge AEAD test vector!";
+    static const uint8_t expected_ciphertext[] = {
+        0xc8, 0xfc, 0x86, 0xa8, 0x2a, 0xf2, 0x60, 0x5c,
+        0x6b, 0x8e, 0x66, 0x84, 0xa9, 0x4e, 0xf8, 0x7d,
+        0xfb, 0x3f, 0x79, 0xfc, 0xa9, 0x9b, 0x61, 0x43,
+        0x03, 0x8c, 0x24, 0x0b, 0xfb, 0x2f, 0x11, 0x5b,
+        0xf1, 0x28, 0x04, 0x6f, 0xde, 0xad, 0x1b, 0xa2,
+        0x59, 0x32, 0x01, 0x8f, 0x15, 0x51
+    };
+    static const uint8_t expected_tag[] = {
+        0x0e, 0x90, 0x5f, 0x29, 0x56, 0x7e, 0xc2, 0xe1,
+        0xd2, 0x3b, 0x72, 0xc5, 0x4d, 0xdd, 0x53, 0xf8,
+        0x79, 0x8a, 0x0b, 0xe7, 0xb6, 0xfe, 0xb9, 0x20,
+        0xdf, 0xad, 0xe2, 0xa0, 0x4f, 0xe4, 0x6f, 0x23
+    };
+    uint8_t ciphertext[sizeof(expected_ciphertext)];
+    uint8_t tag[TRISKELION384_TAG_SIZE];
+
+    triskelion384_fwd(state, 15);
+    CHECK(memcmp(state, expected_state, sizeof(state)) == 0);
+
+    triskelion384_aead_encrypt(
+        KEY, NONCE, ad, sizeof(ad) - 1u,
+        plaintext, sizeof(plaintext) - 1u, ciphertext, tag
+    );
+    CHECK(memcmp(ciphertext, expected_ciphertext, sizeof(ciphertext)) == 0);
+    CHECK(memcmp(tag, expected_tag, sizeof(tag)) == 0);
+    return 0;
+}
+
 static int test_fixed_vector(void) {
     static const uint8_t ad[] = "header:triskelion-384";
     static const uint8_t plaintext[] =
@@ -144,6 +183,7 @@ static int test_boundaries_and_tampering(void) {
 int main(void) {
     CHECK(test_inverse() == 0);
     CHECK(test_inverse_edge_states() == 0);
+    CHECK(test_paper_kats() == 0);
     CHECK(test_fixed_vector() == 0);
     CHECK(test_boundaries_and_tampering() == 0);
     puts("Triskelion-384 C tests passed");

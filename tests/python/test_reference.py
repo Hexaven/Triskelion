@@ -91,6 +91,31 @@ class Triskelion384Tests(unittest.TestCase):
     key = bytes(range(32))
     nonce = bytes(range(15, -1, -1))
 
+    def test_paper_kats(self):
+        state = TRISKELION384.triskelion384_fwd(0, 0, 0, 15)
+        self.assertEqual(
+            b"".join(word.to_bytes(16, "little") for word in state).hex(),
+            "b85dc5d11260245f60bb9e9b5776752b"
+            "161b7e8342e5de9d71c44388b4a1390a"
+            "f470f063cd9d39222c5d4d9d0235c323",
+        )
+        ad = b"header:triskelion-384"
+        plaintext = b"Triskelion-384 Duplex Sponge AEAD test vector!"
+        _, ciphertext, tag = TRISKELION384.aead384_encrypt(
+            self.key, plaintext, ad, self.nonce
+        )
+        self.assertEqual(
+            ciphertext.hex(),
+            "c8fc86a82af2605c6b8e6684a94ef87d"
+            "fb3f79fca99b6143038c240bfb2f115b"
+            "f128046fdead1ba25932018f1551",
+        )
+        self.assertEqual(
+            tag.hex(),
+            "0e905f29567ec2e1d23b72c54ddd53f8"
+            "798a0be7b6feb920dfade2a04fe46f23",
+        )
+
     def test_fixed_vector(self):
         ad = b"header:triskelion-384"
         plaintext = b"Triskelion-384 exploratory AEAD test vector!"

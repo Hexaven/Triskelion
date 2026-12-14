@@ -7,6 +7,15 @@ if is_plat("windows") then
     add_cflags("/TC", "/WX")
 end
 
+if is_mode("release") then
+    add_defines("NDEBUG")
+    if is_plat("windows") then
+        add_cflags("/O2", "/Ob2", "/Oi")
+    else
+        add_cflags("-O3")
+    end
+end
+
 option("portable-384-mul")
     set_default(false)
     set_showmenu(true)

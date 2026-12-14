@@ -44,11 +44,12 @@ static int ct_memcmp(const uint8_t *a, const uint8_t *b, size_t n) {
 
 void triskelion192_fwd(uint64_t s[3], int rounds) {
     uint64_t a = s[0], b = s[1], c = s[2];
+    uint64_t rc = TRISK_PHI64;
+    int phase = 0;
     for (int r = 0; r < rounds; r++) {
-        int al = TRISK_ROTS[r % 3][0];
-        int be = TRISK_ROTS[r % 3][1];
-        int ga = TRISK_ROTS[r % 3][2];
-        uint64_t rc = (uint64_t)(r + 1) * TRISK_PHI64;
+        int al = TRISK_ROTS[phase][0];
+        int be = TRISK_ROTS[phase][1];
+        int ga = TRISK_ROTS[phase][2];
 
         a = a + b + rc;
         a ^= rotl64(c, al);
@@ -59,17 +60,21 @@ void triskelion192_fwd(uint64_t s[3], int rounds) {
         a ^= b ^ c;
 
         uint64_t tmp = a; a = b; b = c; c = tmp;
+        rc += TRISK_PHI64;
+        if (++phase == 3) phase = 0;
     }
     s[0] = a; s[1] = b; s[2] = c;
 }
 
 void triskelion192_inv(uint64_t s[3], int rounds) {
+    if (rounds <= 0) return;
     uint64_t a = s[0], b = s[1], c = s[2];
+    uint64_t rc = (uint64_t)rounds * TRISK_PHI64;
+    int phase = rounds > 0 ? (rounds - 1) % 3 : 0;
     for (int r = rounds - 1; r >= 0; r--) {
-        int al = TRISK_ROTS[r % 3][0];
-        int be = TRISK_ROTS[r % 3][1];
-        int ga = TRISK_ROTS[r % 3][2];
-        uint64_t rc = (uint64_t)(r + 1) * TRISK_PHI64;
+        int al = TRISK_ROTS[phase][0];
+        int be = TRISK_ROTS[phase][1];
+        int ga = TRISK_ROTS[phase][2];
 
         uint64_t tmp = c; c = b; b = a; a = tmp;
 
@@ -80,6 +85,8 @@ void triskelion192_inv(uint64_t s[3], int rounds) {
         c = c - ((a ^ (a >> 29)) * ((b ^ (b >> 33)) | 1ULL));
         a ^= rotl64(c, al);
         a = a - b - rc;
+        rc -= TRISK_PHI64;
+        if (phase-- == 0) phase = 2;
     }
     s[0] = a; s[1] = b; s[2] = c;
 }

@@ -29,6 +29,8 @@ interpreted as a production-stability or security guarantee.
 - A documented annotated-tag process for initial and future releases.
 - Compiler-native Triskelion-384 wide-multiply fast paths with a selectable
   portable C99 benchmark fallback.
+- Explicit optimized XMake release flags for reproducible MSVC and GCC/Clang
+  performance runs.
 
 ### Security
 

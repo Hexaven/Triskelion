@@ -8,6 +8,16 @@ include(CMakePackageConfigHelpers)
 option(TRISKELION_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(TRISKELION384_PORTABLE_MUL "Force portable C99 64x64-to-128 multiply" OFF)
 
+if(MSVC)
+    add_compile_options(
+        $<$<CONFIG:Release>:/O2>
+        $<$<CONFIG:Release>:/Ob2>
+        $<$<CONFIG:Release>:/Oi>
+    )
+else()
+    add_compile_options($<$<CONFIG:Release>:-O3>)
+endif()
+
 add_library(triskelion192 STATIC c/src/triskelion192.c)
 add_library(triskelion::triskelion192 ALIAS triskelion192)
 target_include_directories(triskelion192 PUBLIC
