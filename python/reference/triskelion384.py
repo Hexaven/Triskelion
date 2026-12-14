@@ -1,5 +1,5 @@
 """
-Exploratory Triskelion-384 permutation and duplex AEAD.
+Triskelion-384 Python reference implementation.
 
 This is unaudited research code. It must not be used to protect production
 data or interpreted as established 256-bit security.
@@ -11,7 +11,7 @@ import random
 
 MASK128 = (1 << 128) - 1
 PHI128  = 0x9E3779B97F4A7C15F39CC0605CEDC835
-IV384   = 0x545249534B454C494F4E3338345F5633  # "TRISKELION384_V3"
+IV384   = 0x545249534B454C494F4E3338345F5633  # "TRISKELION384"
 ROTS384 = ((23, 53, 89), (29, 61, 97), (37, 71, 107))
 
 
@@ -142,4 +142,4 @@ if __name__ == "__main__":
     assert aead384_decrypt(key, n2, ct2, t2, ad=b"hdr-384") == msg
     flips = sum((x ^ y).bit_count() for x, y in zip(ct1 + t1, ct2 + t2))
     total = 8 * len(ct1 + t1)
-    print(f"[PASS] Fresh-nonce diff: {flips}/{total} bits ({100*flips/total:.1f}%) | Tag: {t1.hex()[:32]}...")
+    print(f"[INFO] Fresh-nonce difference: {flips}/{total} bits ({100*flips/total:.1f}%) | Tag: {t1.hex()[:32]}...")

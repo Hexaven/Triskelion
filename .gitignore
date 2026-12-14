@@ -39,6 +39,8 @@ compile_commands.json
 
 # Rust
 /rust/target/
+/examples/rust-consumer/target/
+/examples/rust-consumer/Cargo.lock
 
 # Python
 __pycache__/

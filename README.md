@@ -124,12 +124,26 @@ xmake test
 xmake run triskelion192_cli --self-test
 ```
 
+## Run matrix
+
+| Goal | Command |
+| --- | --- |
+| Build and run all C tests | `xmake test` |
+| Benchmark Triskelion-192 permutation | `xmake run triskelion192_cli --benchmark` |
+| Benchmark Triskelion-192 AEAD | `xmake run triskelion192_cli --benchmark-aead` |
+| Run Triskelion-192 C self-test | `xmake run triskelion192_cli --self-test` |
+| Run Python 192 fixed vector | `python python/reference/triskelion192.py` |
+| Run Python 384 fixed vector | `python python/reference/triskelion384.py` |
+| Run Python 192/384 regression suite | `python -m unittest discover -s tests/python -v` |
+| Run Rust 192/384 tests | `cargo test --manifest-path rust/Cargo.toml` |
+| Run Rust 192/384 CLI demo | `cargo run --manifest-path rust/Cargo.toml` |
+| Check C/Python/Rust vector agreement | See [Reproduce the checks](#reproduce-the-checks) |
+
 ## Repository layout
 
 ```text
 c/                  C libraries, public headers, CLI, and CMake package config
-python/reference/   readability-oriented Triskelion-192 reference
-python/experimental/ Triskelion-384 exploration
+python/reference/   readability-oriented Triskelion-192 and 384 references
 rust/               dependency-free Rust library and CLI
 tests/c/            C conformance tests
 tools/audit/        full-width Triskelion-192/384 Z3 audit
@@ -142,15 +156,57 @@ docs/               protocol specification
 | Surface | 192-bit | 384-bit | Status |
 | --- | :---: | :---: | --- |
 | C library | Yes | Yes | Strict C99 build and tests |
-| Python model | Yes | Yes | Reference and exploratory AEAD |
+| Python model | Yes | Yes | Reference AEAD implementations |
 | Rust library | Yes | Yes | Dependency-free implementation |
 | Fixed AEAD vector | Yes | Yes | C/Python/Rust cross-implementation target |
 | Independent cryptanalysis | No | No | Not production-ready |
+
+## What makes Triskelion different
+
+Triskelion is a **candidate symmetric design**, not a replacement claim for
+standard cryptography. It is distinct in how it is constructed:
+
+| Area | Triskelion approach | Established alternatives |
+| --- | --- | --- |
+| Cryptographic family | Integer permutation plus duplex AEAD | AES-GCM uses a block cipher; ChaCha20-Poly1305 combines a stream cipher and MAC; Ascon uses a 320-bit sponge |
+| Nonlinearity | Modular addition, XOR, rotations, shifts, and integer multiplication | AES uses S-box structure; ChaCha uses ARX; Ascon uses its published substitution and diffusion layers |
+| State shape | Three equal arms: \(3 \times 64\)-bit or \(3 \times 128\)-bit | AES is block-oriented; ChaCha uses a 512-bit matrix; Ascon uses five 64-bit words |
+| C implementation | Small table-free integer implementation | Standards often benefit from mature hardware instructions, vectorized code, or hardened software |
+| Asymmetric dependency | None: it is symmetric-only | RSA/ECC provide key establishment and signatures, not bulk data AEAD |
+| Evidence level | Reproducible implementations and bounded tests; independent review still needed | Extensive standardization, deployment, and public cryptanalysis |
+
+Its uniqueness is architectural, not a proof of strength. Triskelion’s value
+for the current release is as a reproducible research option with:
+
+- exact, table-free arithmetic and C/Python/Rust interoperability;
+- explicit 192-bit and 384-bit variants;
+- complete permutation, inverse, and AEAD specifications;
+- fixed vectors, boundary/tamper tests, full-width SMT tooling, and C sanitizers;
+- a clearly stated target for independent cryptanalysis.
+
+Unlike RSA and ordinary elliptic-curve systems, Triskelion does not depend on
+factoring or discrete-logarithm hardness. It still needs its own cryptanalysis,
+and a symmetric bulk cipher does not replace asymmetric key exchange,
+certificates, or signatures. It therefore should not be described as “quantum
+safe,” but it is a distinct symmetric research candidate whose behavior can be
+studied independently if factoring and ECC assumptions change.
 
 The CMake install rules export `triskelion::triskelion192` and
 `triskelion::triskelion384`, along with
 [triskelion192.h](c/include/triskelion192.h) and
 [triskelion384.h](c/include/triskelion384.h).
+
+An external CMake consumer can load the installed package with:
+
+```cmake
+find_package(triskelion 0.1 REQUIRED)
+target_link_libraries(app PRIVATE
+    triskelion::triskelion192
+    triskelion::triskelion384
+)
+```
+
+See [examples/cmake-consumer](examples/cmake-consumer) for a complete consumer.
 
 ## Build and run the Rust version
 
@@ -160,6 +216,10 @@ The dependency-free Rust library and self-test CLI live in `rust/`:
 cargo test --manifest-path rust/Cargo.toml
 cargo run --manifest-path rust/Cargo.toml
 ```
+
+The Rust library is exposed as the `triskelion` crate. For a repository-local
+consumer, use `triskelion = { path = "path/to/Triskelion/rust" }`; a complete
+example is in [examples/rust-consumer](examples/rust-consumer).
 
 ## Use the C library
 
@@ -182,6 +242,48 @@ Only consume `plaintext` after `status == TRISKELION192_OK`. On authentication
 failure, the library zeroes `ciphertext_length` output bytes and returns
 `TRISKELION192_AUTH_FAILED`. The caller's plaintext buffer is not populated
 until the tag has authenticated.
+
+The 384-bit API uses the same contract:
+
+```c
+#include <triskelion384.h>
+
+uint8_t ciphertext[plaintext_length];
+uint8_t tag[TRISKELION384_TAG_SIZE];
+
+triskelion384_aead_encrypt(
+    key, nonce, associated_data, associated_data_length,
+    plaintext, plaintext_length, ciphertext, tag);
+
+int status = triskelion384_aead_decrypt(
+    key, nonce, associated_data, associated_data_length,
+    ciphertext, plaintext_length, tag, plaintext);
+```
+
+## Python and Rust examples
+
+Python:
+
+```python
+from python.reference.triskelion192 import aead_encrypt, aead_decrypt
+
+nonce, ciphertext, tag = aead_encrypt(key, plaintext, ad)
+recovered = aead_decrypt(key, nonce, ciphertext, tag, ad)
+```
+
+Rust:
+
+```rust
+use triskelion::triskelion384;
+
+let (ciphertext, tag) =
+    triskelion384::encrypt(&key, &nonce, &associated_data, &plaintext)?;
+let recovered =
+    triskelion384::decrypt(&key, &nonce, &associated_data, &ciphertext, &tag)?;
+```
+
+The Rust crate intentionally exposes byte slices, fixed-size tags, and explicit
+errors rather than silently choosing or reusing nonces.
 
 ## Required caller behavior
 
@@ -241,12 +343,55 @@ xmake run triskelion192_cli --stream 4 > triskelion192-stream.bin
 
 Passing a statistical stream test does not establish cryptographic security.
 
+## Performance and strength testing
+
+Measure only like with like:
+
+- permutation state throughput is not AEAD throughput;
+- compare optimized release builds on the same CPU, compiler, and payload size;
+- pin or report CPU model, architecture, frequency policy, compiler version,
+  flags, and process affinity;
+- repeat runs and report medians, not a single best number;
+- use bytes processed, not output block count, for AEAD comparisons.
+
+Useful engineering checks include:
+
+```sh
+xmake config -m release
+xmake
+xmake run triskelion192_cli --benchmark
+xmake run triskelion192_cli --benchmark-aead
+xmake run triskelion192_cli --stream 4 | RNG_test stdin64 -tlmax 1GB
+```
+
+`PractRand`/statistical output, avalanche metrics, and throughput only detect
+some implementation or diffusion failures. They do not compare cryptographic
+strength. AES-GCM, ChaCha20-Poly1305, and Ascon currently have much stronger
+engineering maturity, hardware/software ecosystem support, published
+cryptanalysis, and deployment history.
+
+### Quantum-security scope
+
+No benchmark demonstrates post-quantum security. For symmetric primitives,
+Grover-style key search is the common rough model, reducing ideal exhaustive
+search from about \(2^k\) to \(2^{k/2}\) operations. That gives:
+
+- Triskelion-192: 128-bit key, but an unaudited design with a 128-bit capacity;
+- Triskelion-384: 256-bit key and 256-bit capacity.
+
+Those parameter sizes do not prove a quantum security level. Triskelion has no
+third-party cryptanalysis, quantum model, or security-reduction result, and
+should not be deployed as a response to quantum risk. For real systems today,
+use standards selected for the threat model: AES-256 or ChaCha20-Poly1305 for
+classical symmetric encryption, and standardized post-quantum key-establishment
+or signature schemes such as ML-KEM or ML-DSA where asymmetric cryptography is
+the exposed surface.
+
 ## Python reference
 
-The 192-bit Python file is an independent readability-oriented reference, not
-a production API. The 384-bit Python model is also unaudited, but now has the
-same fixed-vector, inverse, boundary, and tamper coverage as the C and Rust
-implementations.
+The Python files are independent readability-oriented references, not
+production APIs. Both have the same fixed-vector, inverse, boundary, and tamper
+coverage as the C and Rust implementations.
 
 ## Open cryptanalysis work
 
@@ -270,6 +415,25 @@ The implementation is moving toward reproducible, reviewable engineering, but
 algorithm security remains unestablished. Review priorities are differential
 and linear bounds, algebraic attacks, keyed-sponge security bounds, side-channel
 behavior, nonce-misuse behavior, and independent implementation verification.
+
+Launch-ready here means a reproducible **research release**, not a completed
+security evaluation. The following are intentionally not claimed yet:
+
+- independent peer-reviewed cryptanalysis;
+- exhaustive SMT/MILP/SAT security bounds for production round counts;
+- formal proofs for the AEAD mode or side-channel behavior;
+- dedicated long-running fuzz campaigns and corpus minimization;
+- cross-architecture benchmark tables or cycles/byte claims;
+- proof-level, end-to-end verification of the complete C AEAD implementations.
+
+The C implementation is checked with strict warnings on three operating
+systems, debug/release builds, AddressSanitizer, UndefinedBehaviorSanitizer,
+Clang static analysis, deterministic edge-state inverse properties, KATs, and
+round-trip/tamper tests. These are machine-checked verification measures, but
+they are not a replacement for a proof-carrying formal C model.
+
+These are sensible post-0.1.0 research milestones, not omissions from the
+documented build and interoperability test matrix.
 
 ---
 

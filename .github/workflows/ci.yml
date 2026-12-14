@@ -27,6 +27,15 @@ jobs:
         run: cmake --build build --config ${{ matrix.build_type }}
       - name: Test
         run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
+      - name: Install
+        run: cmake --install build --config ${{ matrix.build_type }} --prefix install
+      - name: Test installed package consumer
+        run: >
+          cmake -S examples/cmake-consumer -B consumer-build
+          -DCMAKE_PREFIX_PATH=${{ github.workspace }}/install
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      - name: Build installed package consumer
+        run: cmake --build consumer-build --config ${{ matrix.build_type }}
 
   sanitizers:
     name: C / sanitizers
@@ -44,6 +53,17 @@ jobs:
           cmake --build build
           ctest --test-dir build --output-on-failure
 
+  c-static-analysis:
+    name: C / Clang static analyzer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Analyze C implementations
+        run: |
+          clang --analyze -std=c99 -Wall -Wextra -Wconversion \
+            -Ic/include c/src/triskelion192.c c/src/triskelion384.c \
+            c/tools/triskelion192_cli.c
+
   python-reference:
     name: Python reference
     runs-on: ubuntu-latest
@@ -55,7 +75,7 @@ jobs:
       - name: Verify reference vectors
         run: |
           python python/reference/triskelion192.py
-          python python/experimental/triskelion384.py
+          python python/reference/triskelion384.py
           python -m unittest discover -s tests/python -v
 
   z3-audit:
@@ -95,3 +115,5 @@ jobs:
         run: |
           cargo test --manifest-path rust/Cargo.toml
           cargo test --manifest-path rust/Cargo.toml --release
+      - name: Test path dependency consumer
+        run: cargo run --manifest-path examples/rust-consumer/Cargo.toml

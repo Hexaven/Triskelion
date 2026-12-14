@@ -40,6 +40,35 @@ static int test_inverse(void) {
     return 0;
 }
 
+static int test_inverse_edge_states(void) {
+    static const triskelion_u128 edge_words[6] = {
+        {0, 0},
+        {UINT64_MAX, UINT64_MAX},
+        {1, 0},
+        {0, 1},
+        {UINT64_MAX, 0},
+        {0, UINT64_MAX}
+    };
+    for (size_t first = 0; first < 6; first++) {
+        for (size_t second = 0; second < 6; second++) {
+            for (int rounds = 0; rounds <= 18; rounds++) {
+                triskelion_u128 original[3] = {
+                    edge_words[first],
+                    edge_words[second],
+                    edge_words[(first + second + (size_t)rounds) % 6u]
+                };
+                triskelion_u128 state[3] = {
+                    original[0], original[1], original[2]
+                };
+                triskelion384_fwd(state, rounds);
+                triskelion384_inv(state, rounds);
+                CHECK(memcmp(state, original, sizeof(state)) == 0);
+            }
+        }
+    }
+    return 0;
+}
+
 static int test_fixed_vector(void) {
     static const uint8_t ad[] = "header:triskelion-384";
     static const uint8_t plaintext[] =
@@ -114,6 +143,7 @@ static int test_boundaries_and_tampering(void) {
 
 int main(void) {
     CHECK(test_inverse() == 0);
+    CHECK(test_inverse_edge_states() == 0);
     CHECK(test_fixed_vector() == 0);
     CHECK(test_boundaries_and_tampering() == 0);
     puts("Triskelion-384 C tests passed");

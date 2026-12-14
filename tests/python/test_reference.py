@@ -19,7 +19,7 @@ TRISKELION192 = load_module(
     "triskelion192", ROOT / "python" / "reference" / "triskelion192.py"
 )
 TRISKELION384 = load_module(
-    "triskelion384", ROOT / "python" / "experimental" / "triskelion384.py"
+    "triskelion384", ROOT / "python" / "reference" / "triskelion384.py"
 )
 
 
