@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[![Triskelion 3D visualizer](assets/triskelion-hero.png)](assets/triskelion-loop.gif)
+[![Triskelion 3D visualizer](assets/triskelion-readme.gif)](assets/triskelion-loop.gif)
 
 [Open the visualizer source](visualizer/index.html) ·
 [View the full animation](assets/triskelion-loop.gif) ·
