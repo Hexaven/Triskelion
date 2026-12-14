@@ -19,6 +19,18 @@ set_target_properties(triskelion192 PROPERTIES
     C_STANDARD_REQUIRED ON
 )
 
+add_library(triskelion384 STATIC c/src/triskelion384.c)
+add_library(triskelion::triskelion384 ALIAS triskelion384)
+target_include_directories(triskelion384 PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/c/include>
+    $<INSTALL_INTERFACE:include>
+)
+target_compile_features(triskelion384 PUBLIC c_std_99)
+set_target_properties(triskelion384 PROPERTIES
+    C_EXTENSIONS OFF
+    C_STANDARD_REQUIRED ON
+)
+
 add_executable(triskelion192_cli c/tools/triskelion192_cli.c)
 target_link_libraries(triskelion192_cli PRIVATE triskelion192)
 set_target_properties(triskelion192_cli PROPERTIES
@@ -29,16 +41,20 @@ set_target_properties(triskelion192_cli PROPERTIES
 
 if(MSVC)
     target_compile_options(triskelion192 PRIVATE /W4)
+    target_compile_options(triskelion384 PRIVATE /W4)
     target_compile_options(triskelion192_cli PRIVATE /W4)
     if(TRISKELION_WARNINGS_AS_ERRORS)
         target_compile_options(triskelion192 PRIVATE /WX)
+        target_compile_options(triskelion384 PRIVATE /WX)
         target_compile_options(triskelion192_cli PRIVATE /WX)
     endif()
 else()
     target_compile_options(triskelion192 PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    target_compile_options(triskelion384 PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(triskelion192_cli PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     if(TRISKELION_WARNINGS_AS_ERRORS)
         target_compile_options(triskelion192 PRIVATE -Werror)
+        target_compile_options(triskelion384 PRIVATE -Werror)
         target_compile_options(triskelion192_cli PRIVATE -Werror)
     endif()
 endif()
@@ -64,15 +80,37 @@ if(BUILD_TESTING)
         endif()
     endif()
     add_test(NAME triskelion192_tests COMMAND triskelion192_tests)
+
+    add_executable(triskelion384_tests tests/c/triskelion384_tests.c)
+    target_link_libraries(triskelion384_tests PRIVATE triskelion384)
+    set_target_properties(triskelion384_tests PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD_REQUIRED ON
+    )
+    if(MSVC)
+        target_compile_options(triskelion384_tests PRIVATE /W4)
+        if(TRISKELION_WARNINGS_AS_ERRORS)
+            target_compile_options(triskelion384_tests PRIVATE /WX)
+        endif()
+    else()
+        target_compile_options(triskelion384_tests PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion
+        )
+        if(TRISKELION_WARNINGS_AS_ERRORS)
+            target_compile_options(triskelion384_tests PRIVATE -Werror)
+        endif()
+    endif()
+    add_test(NAME triskelion384_tests COMMAND triskelion384_tests)
 endif()
 
-install(TARGETS triskelion192 triskelion192_cli
+install(TARGETS triskelion192 triskelion384 triskelion192_cli
     EXPORT triskelionTargets
     ARCHIVE DESTINATION lib
     RUNTIME DESTINATION bin
     INCLUDES DESTINATION include
 )
 install(FILES c/include/triskelion192.h DESTINATION include)
+install(FILES c/include/triskelion384.h DESTINATION include)
 install(EXPORT triskelionTargets
     FILE triskelionTargets.cmake
     NAMESPACE triskelion::

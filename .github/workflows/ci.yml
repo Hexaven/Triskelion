@@ -92,4 +92,6 @@ jobs:
       - name: Clippy
         run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
       - name: Test
-        run: cargo test --manifest-path rust/Cargo.toml
+        run: |
+          cargo test --manifest-path rust/Cargo.toml
+          cargo test --manifest-path rust/Cargo.toml --release

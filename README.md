@@ -4,7 +4,8 @@
 
 Triskelion is an experimental 192-bit/384-bit permutation and duplex
 authenticated-encryption construction. This repository contains a portable
-C99 implementation, a Python reference model and a scaled SMT audit.
+C99 implementation, Python reference/experimental models, a Rust 192-bit
+implementation, and a scaled SMT audit.
 
 > **Security warning:** this is original, unaudited cryptography. It is not a
 > replacement for AES-GCM, ChaCha20-Poly1305, or Ascon and must not protect
@@ -56,6 +57,16 @@ tools/audit/        scaled Z3 differential audit
 docs/               protocol specification
 .github/            CI, security policy, and contributor guide
 ```
+
+## Implementation status
+
+| Surface | 192-bit | 384-bit | Status |
+| --- | :---: | :---: | --- |
+| C library | Yes | Yes | Strict C99 build and tests |
+| Python model | Yes | Yes | Reference and exploratory AEAD |
+| Rust library | Yes | Yes | Dependency-free implementation |
+| Fixed AEAD vector | Yes | Yes | C/Python/Rust cross-implementation target |
+| Independent cryptanalysis | No | No | Not production-ready |
 
 The CMake install rules export the `triskelion::triskelion192` target and the
 public [triskelion192.h](c/include/triskelion192.h) header.
@@ -112,6 +123,8 @@ partially overlapping buffers are unsupported.
 - [C conformance tests](tests/c/triskelion192_tests.c)
 - [Scaled SMT audit](tools/audit/triskelion_z3_audit.py)
 - [Python reference](python/reference/triskelion192.py)
+- [Changelog](CHANGELOG.md)
+- [Release process](.github/RELEASING.md)
 
 The audit currently checks the current v3 design in a 16-bit reduced model.
 The known v1/v2 flaws are optional historical regressions, requested with
@@ -120,8 +133,9 @@ detect old mistakes, not substitutes for testing Triskelion-192 or 384.
 
 ## Python reference
 
-The Python file is an independent readability-oriented reference, not a
-production API. It checks the same fixed AEAD vector when run directly.
+The 192-bit Python file is an independent readability-oriented reference, not
+a production API. The 384-bit implementation is explicitly exploratory and is
+tested separately.
 
 ## Project status
 

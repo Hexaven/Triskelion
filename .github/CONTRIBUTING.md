@@ -4,6 +4,11 @@ Changes to a cryptographic implementation should be reviewable as small,
 mechanical units. Do not mix a format change, round-function change, test
 rewrite, and performance rewrite in one commit.
 
+Unless explicitly stated otherwise, every contribution is provided under
+the repository's `MIT OR Apache-2.0` dual license. By submitting a
+contribution, you confirm that you have the right to make it available under
+both terms and that downstream users may choose either license.
+
 ## Required checks
 
 ```sh
