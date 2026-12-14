@@ -2,6 +2,10 @@
 
 #include <string.h>
 
+#if defined(_MSC_VER) && defined(_M_X64)
+#include <intrin.h>
+#endif
+
 #define U128_INITIALIZER(LOW, HIGH) { (LOW), (HIGH) }
 
 static const triskelion_u128 TRISK384_PHI = U128_INITIALIZER(
@@ -77,6 +81,21 @@ static triskelion_u128 u128_rotr(triskelion_u128 value, int shift) {
 }
 
 static triskelion_u128 mul64_full(uint64_t a, uint64_t b) {
+#if defined(__SIZEOF_INT128__) && !defined(TRISKELION384_PORTABLE_MUL)
+    __extension__ typedef unsigned __int128 wide_uint128;
+    wide_uint128 product = (wide_uint128)a * (wide_uint128)b;
+    triskelion_u128 result = {
+        (uint64_t)product,
+        (uint64_t)(product >> 64)
+    };
+    return result;
+#elif defined(_MSC_VER) && defined(_M_X64) && \
+      !defined(TRISKELION384_PORTABLE_MUL)
+    uint64_t high;
+    uint64_t low = _umul128(a, b, &high);
+    triskelion_u128 result = {low, high};
+    return result;
+#else
     uint64_t a0 = (uint32_t)a;
     uint64_t a1 = a >> 32;
     uint64_t b0 = (uint32_t)b;
@@ -92,6 +111,7 @@ static triskelion_u128 mul64_full(uint64_t a, uint64_t b) {
         high + (temp >> 32) + a1 * b1
     };
     return result;
+#endif
 }
 
 static triskelion_u128 u128_mul(triskelion_u128 a, triskelion_u128 b) {

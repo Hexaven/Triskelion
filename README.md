@@ -131,6 +131,7 @@ xmake run triskelion192_cli --self-test
 | Build and run all C tests | `xmake test` |
 | Benchmark Triskelion-192 permutation | `xmake run triskelion192_cli --benchmark` |
 | Benchmark Triskelion-192 AEAD | `xmake run triskelion192_cli --benchmark-aead` |
+| Benchmark Triskelion-384 permutation | `xmake run triskelion384_bench` |
 | Run Triskelion-192 C self-test | `xmake run triskelion192_cli --self-test` |
 | Run Python 192 fixed vector | `python python/reference/triskelion192.py` |
 | Run Python 384 fixed vector | `python python/reference/triskelion384.py` |
@@ -490,6 +491,7 @@ xmake config -m release
 xmake
 xmake run triskelion192_cli --benchmark
 xmake run triskelion192_cli --benchmark-aead
+xmake run triskelion384_bench
 xmake run triskelion192_cli --stream 4 | RNG_test stdin64 -tlmax 1GB
 ```
 
@@ -498,6 +500,25 @@ some implementation or diffusion failures. They do not compare cryptographic
 strength. AES-GCM, ChaCha20-Poly1305, and Ascon currently have much stronger
 engineering maturity, hardware/software ecosystem support, published
 cryptanalysis, and deployment history.
+
+Triskelion-384's 64-by-64-to-128 multiply uses `__int128` on capable GCC/Clang
+targets and `_umul128` on MSVC x64, with a portable C99 fallback. Compare the
+selected target locally rather than assuming a fixed speedup:
+
+```sh
+xmake f -c -m release --portable-384-mul=n -y
+xmake
+xmake run triskelion384_bench
+
+xmake f -c -m release --portable-384-mul=y -y
+xmake
+xmake run triskelion384_bench
+```
+
+On the current MSVC development machine, both paths measured approximately the
+same state throughput. Compiler optimization can reduce or eliminate any
+expected gap in the full permutation, so the portable fallback remains part of
+the supported implementation.
 
 ### Quantum-security scope
 

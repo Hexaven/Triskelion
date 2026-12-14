@@ -11,13 +11,19 @@ both terms and that downstream users may choose either license.
 
 ## Required checks
 
+The full GitHub Actions matrix runs for pull requests targeting `main` and by
+manual dispatch. Pushes to `main` and development branches do not trigger the
+hosted matrix, so branch protection should require the pull-request checks
+before merge. Run the checks relevant to your change locally before opening a
+pull request.
+
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ctest --test-dir build --output-on-failure
 xmake config
 xmake
-xmake run triskelion192_tests
+xmake test
 python python/reference/triskelion192.py
 python -m unittest discover -s tests/python -v
 cargo test --manifest-path rust/Cargo.toml

@@ -39,6 +39,8 @@ CMakeUserPresets.json
 *.profraw
 *.profdata
 *.lcov
+*.plist
+*.sarif
 compile_commands.json
 core
 core.*
@@ -67,6 +69,9 @@ coverage.xml
 *.cover
 coverage.json
 /triskelion192-stream.bin
+
+# Private paper draft
+/paper/
 
 # Editors and operating systems
 /.vscode/

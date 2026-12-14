@@ -16,7 +16,7 @@ interpreted as a production-stability or security guarantee.
 - Triskelion-192 C99 library, CLI, inverse permutation, duplex AEAD, and tests.
 - Triskelion-384 C99 library, inverse permutation, duplex AEAD, and tests.
 - Triskelion-192 Python reference implementation.
-- Exploratory Triskelion-384 Python implementation.
+- Triskelion-384 Python reference implementation.
 - Dependency-free Rust library covering Triskelion-192 and Triskelion-384.
 - CMake-installed and Rust path-dependency consumer examples.
 - Fixed C/Python/Rust interoperability vectors for both variants.
@@ -27,6 +27,8 @@ interpreted as a production-stability or security guarantee.
 - Specification, security policy, contribution guide, and architecture diagram.
 - `MIT OR Apache-2.0` dual licensing.
 - A documented annotated-tag process for initial and future releases.
+- Compiler-native Triskelion-384 wide-multiply fast paths with a selectable
+  portable C99 benchmark fallback.
 
 ### Security
 
