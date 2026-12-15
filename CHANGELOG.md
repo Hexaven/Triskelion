@@ -9,6 +9,13 @@ interpreted as a production-stability or security guarantee.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-15
+
+### Fixed
+
+- Made `CITATION.cff` compatible with Zenodo's CFF parser by using a scalar
+  SPDX license expression.
+
 ## [0.1.1] - 2026-12-15
 
 ### Changed
@@ -44,6 +51,7 @@ interpreted as a production-stability or security guarantee.
 - Triskelion remains an original, unaudited research design.
 - No production-security or post-quantum-security claim is made.
 
-[Unreleased]: https://github.com/Hexaven/Triskelion/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/Hexaven/Triskelion/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/Hexaven/Triskelion/releases/tag/v0.1.2
 [0.1.1]: https://github.com/Hexaven/Triskelion/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Hexaven/Triskelion/releases/tag/v0.1.0
