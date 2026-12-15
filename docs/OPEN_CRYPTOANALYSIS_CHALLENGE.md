@@ -1,4 +1,4 @@
-# Open cryptanalysis challenges for Triskelion 0.1.0
+# Open cryptanalysis challenges for Triskelion 0.1.1
 
 This thread is the public index for reproducible cryptanalysis challenges on
 Triskelion-384. The design is an unaudited research primitive; a valid result is

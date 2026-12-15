@@ -20,7 +20,7 @@ dependency-free Rust implementations and a bounded full-width SMT audit.
 > production data. "Post-quantum" is not claimed for the implementation.
 
 This is **protocol format version 1**, published as repository/package release
-**0.1.0**. The protocol version identifies the specified permutation and AEAD
+**0.1.1**. The protocol version identifies the specified permutation and AEAD
 format; the semantic package version identifies the software release.
 
 ## Architecture overview
@@ -584,7 +584,7 @@ reproduction. Follow the private reporting guidance in
 
 ## Project status
 
-This is a reproducible **0.1.0 research release**, not a completed security
+This is a reproducible **0.1.1 research release**, not a completed security
 evaluation. The current release includes C/Python/Rust implementations for
 both variants, deterministic cross-language vectors, CMake/XMake packaging,
 sanitizer and static-analysis CI, bounded full-width SMT tooling, and the
@@ -605,7 +605,7 @@ static analysis; installed-package consumption; and the C/Python/Rust test
 matrix. These are machine-checked engineering measures, not a replacement for
 independent cryptanalysis or a proof-carrying formal C model.
 
-### Post-0.1.0 research milestones
+### Post-0.1.1 research milestones
 
 1. Obtain full-round differential, linear, and algebraic bounds.
 2. Add sustained fuzzing and minimized regression corpora.
