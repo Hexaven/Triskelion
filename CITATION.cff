@@ -3,6 +3,7 @@ message: "If you use Triskelion, please cite this project using the metadata bel
 title: "Triskelion"
 type: software
 version: "0.1.0"
+date-released: 2026-12-15
 abstract: >-
   Experimental C3-symmetric integer permutations and duplex authenticated
   encryption, with C99, Python, and Rust implementations.
