@@ -23,17 +23,17 @@ Before creating a release:
 Use an annotated tag named `vMAJOR.MINOR.PATCH`, for example:
 
 ```sh
-git tag -a v0.1.1 -m "Triskelion 0.1.1"
-git push origin v0.1.1
+git tag -a v0.1.2 -m "Triskelion 0.1.2"
+git push origin v0.1.2
 ```
 
 For a signed release tag, configure a GPG signing key or Git's SSH signing
 format, then replace the annotated-tag command with:
 
 ```sh
-git tag -s v0.1.1 -m "Triskelion 0.1.1"
-git verify-tag v0.1.1
-git push origin v0.1.1
+git tag -s v0.1.2 -m "Triskelion 0.1.2"
+git verify-tag v0.1.2
+git push origin v0.1.2
 ```
 
 GitHub can display a **Verified** badge when the public signing key is
