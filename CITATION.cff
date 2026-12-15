@@ -3,9 +3,13 @@ message: "If you use Triskelion, please cite this project using the metadata bel
 title: "Triskelion"
 type: software
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
 version: "0.1.0"
 =======
 version: "0.1.1"
+=======
+version: "0.1.2"
+>>>>>>> Stashed changes
 date-released: 2026-12-15
 >>>>>>> Stashed changes
 abstract: >-
