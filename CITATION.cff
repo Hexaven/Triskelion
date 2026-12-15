@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use Triskelion, please cite this project using the metadata below."
+title: "Triskelion"
+type: software
+version: "0.1.0"
+abstract: >-
+  Experimental C3-symmetric integer permutations and duplex authenticated
+  encryption, with C99, Python, and Rust implementations.
+authors:
+  - family-names: Mullins
+    given-names: Sean
+    alias: Hexaven
+    orcid: "https://orcid.org/0009-0003-1101-4221"
+repository-code: "https://github.com/Hexaven/Triskelion"
+url: "https://github.com/Hexaven/Triskelion"
+license:
+  - MIT
+  - Apache-2.0
+keywords:
+  - cryptography
+  - authenticated encryption
+  - AEAD
+  - C
+  - Rust

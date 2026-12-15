@@ -70,6 +70,50 @@ jobs:
             -Ic/include c/src/triskelion192.c c/src/triskelion384.c \
             c/tools/triskelion192_cli.c
 
+  compiler-benchmarks:
+    name: Benchmarks / ${{ matrix.cc }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenSSL development files
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libssl-dev
+      - name: Configure
+        env:
+          CC: ${{ matrix.cc }}
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DTRISKELION_WARNINGS_AS_ERRORS=ON
+          -DTRISKELION_BUILD_OPENSSL_BENCH=ON
+          -DCMAKE_C_FLAGS=-fstack-usage
+      - name: Build
+        run: cmake --build build
+      - name: Print toolchain
+        run: |
+          uname -m
+          ${{ matrix.cc }} --version | head -n 1
+          openssl version
+      - name: Benchmark Triskelion
+        run: |
+          ./build/triskelion192_bench
+          ./build/triskelion384_bench
+          ./build/triskelion_multistream_bench
+      - name: Benchmark AES-GCM and ChaCha20-Poly1305
+        run: ./build/openssl_bench
+      - name: Report object and binary size
+        run: |
+          size build/libtriskelion192.a
+          size build/libtriskelion384.a
+          size build/triskelion192_bench
+          size build/triskelion384_bench
+          find build -name '*.su' -print -exec cat {} \;
+
   python-reference:
     name: Python reference
     runs-on: ubuntu-latest

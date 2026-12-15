@@ -89,13 +89,14 @@ geometry, or visual symmetry.
 
 ## License
 
-Licensed under either of
+- **Code and software documentation** (all implementation, tests, examples,
+  tools, and visualization sources outside `paper/`): Dual-licensed under
+  [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+- **Paper and figures** (`paper/`): Licensed under
+  [CC-BY-4.0](paper/LICENSE).
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT License ([LICENSE-MIT](LICENSE-MIT))
-
-at your option. This is expressed as the SPDX identifier
-`MIT OR Apache-2.0`.
+The code license is expressed as the SPDX identifier `MIT OR Apache-2.0`.
+The paper license uses the SPDX identifier `CC-BY-4.0`.
 
 ## Build
 
@@ -131,8 +132,8 @@ xmake run triskelion192_cli --self-test
 | Build and run all C tests | `xmake test` |
 | Benchmark Triskelion-192 permutation | `xmake run triskelion192_cli --benchmark` |
 | Benchmark Triskelion-192 AEAD | `xmake run triskelion192_cli --benchmark-aead` |
-| Benchmark Triskelion-384 permutation | `xmake run triskelion384_bench` |
-| Benchmark Triskelion-384 AEAD | `xmake run triskelion384_bench --aead` |
+| Benchmark 192 payload matrix | `xmake run triskelion192_bench` |
+| Benchmark 384 payload matrix | `xmake run triskelion384_bench` |
 | Run Triskelion-192 C self-test | `xmake run triskelion192_cli --self-test` |
 | Run Python 192 fixed vector | `python python/reference/triskelion192.py` |
 | Run Python 384 fixed vector | `python python/reference/triskelion384.py` |
@@ -433,6 +434,8 @@ partially overlapping buffers are unsupported.
 
 - [Triskelion-192 specification and fixed vector](docs/specification.md)
 - [Triskelion-384 specification and fixed vector](docs/specification-384.md)
+- [Benchmark methodology and local reference matrix](docs/BENCHMARKS.md)
+- [Open cryptanalysis challenge text](docs/OPEN_CRYPTOANALYSIS_CHALLENGE.md)
 - [Security scope and limitations](.github/SECURITY.md)
 - [Contributor checks](.github/CONTRIBUTING.md)
 - [C conformance tests](tests/c/triskelion192_tests.c)
@@ -492,6 +495,7 @@ xmake config -m release
 xmake
 xmake run triskelion192_cli --benchmark
 xmake run triskelion192_cli --benchmark-aead
+xmake run triskelion192_bench
 xmake run triskelion384_bench
 xmake run triskelion192_cli --stream 4 | RNG_test stdin64 -tlmax 1GB
 ```
@@ -510,21 +514,26 @@ selected target locally rather than assuming a fixed speedup:
 xmake f -c -m release -y
 xmake
 xmake run triskelion384_bench
-xmake run triskelion384_bench --aead
 
 xmake f -c -m release --portable-384-mul=y -y
 xmake
 xmake run triskelion384_bench
-xmake run triskelion384_bench --aead
 ```
 
 On the current MSVC x64 release machine, repeated explicitly optimized runs
 measured 277.4–280.0 MiB/s (10.0–10.1 cycles/byte) for raw P15 with
 `_umul128`, versus 210.5–213.4 MiB/s (13.1–13.2 cycles/byte) for portable
-C99. The 4096-byte AEAD path measured 139.5–139.8 MiB/s (19.9–20.0
-cycles/byte) versus 109.7–110.8 MiB/s (25.1–25.4 cycles/byte). These are local
+C99. In the common 4096-byte matrix run, AEAD encryption measured 143.3 MiB/s
+(19.4 cycles/byte) versus 109.8 MiB/s (25.3 cycles/byte), while valid
+authenticate-first decryption measured 71.6 MiB/s (38.9 cycles/byte) versus
+55.7 MiB/s (50.0 cycles/byte). These are local
 single-runner measurements, not cross-platform claims; CMake and XMake release
 builds explicitly enable optimization.
+
+The payload-size matrix is documented in
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md). At 4 KiB and 64 KiB, decryption is
+approximately 0.49–0.51× encryption throughput for both variants, matching
+the authenticate-first two-pass C decrypt design.
 
 The current optimized C path has no helper calls inside the P15 round body on
 MSVC x64: 128-bit helpers are inlined and the native multiply emits hardware
@@ -612,6 +621,7 @@ Built by **[Hexaven (Sean Mullins)](https://github.com/Hexaven)**. I'm currently
 open to full-time roles and contract work in embedded and hardware engineering,
 low-level C and Rust, systems, networking, and applied security.
 
+- **Identity:** [ORCID 0009-0003-1101-4221](https://orcid.org/0009-0003-1101-4221)
 - **Contact:** [Sean.Mullins.Tech@gmail.com](mailto:Sean.Mullins.Tech@gmail.com) ·
   [LinkedIn](https://www.linkedin.com/in/sean-mullins-192459167/)
 - **Support the research:** If the implementations, audit tooling, or visualizer
