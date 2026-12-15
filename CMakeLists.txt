@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(triskelion VERSION 0.1.2 LANGUAGES C)
+project(triskelion VERSION 0.1.3 LANGUAGES C)
 
 include(CTest)
 include(CMakePackageConfigHelpers)

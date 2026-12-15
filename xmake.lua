@@ -1,5 +1,5 @@
 set_project("triskelion")
-set_version("0.1.2")
+set_version("0.1.3")
 set_languages("c99")
 set_warnings("all", "extra")
 

@@ -9,6 +9,13 @@ interpreted as a production-stability or security guarantee.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-15
+
+### Fixed
+
+- Adapted `CITATION.cff` to Zenodo's single-license metadata model while
+  documenting the repository's full `MIT OR Apache-2.0` code license.
+
 ## [0.1.2] - 2026-12-15
 
 ### Fixed
@@ -51,7 +58,8 @@ interpreted as a production-stability or security guarantee.
 - Triskelion remains an original, unaudited research design.
 - No production-security or post-quantum-security claim is made.
 
-[Unreleased]: https://github.com/Hexaven/Triskelion/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/Hexaven/Triskelion/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/Hexaven/Triskelion/releases/tag/v0.1.3
 [0.1.2]: https://github.com/Hexaven/Triskelion/releases/tag/v0.1.2
 [0.1.1]: https://github.com/Hexaven/Triskelion/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Hexaven/Triskelion/releases/tag/v0.1.0
