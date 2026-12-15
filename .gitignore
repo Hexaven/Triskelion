@@ -87,6 +87,7 @@ coverage.json
 /paper/*.fls
 /paper/*.fdb_latexmk
 /paper/*.synctex.gz
+/triskelion384-sha256.txt
 
 # Editors and operating systems
 /.vscode/
