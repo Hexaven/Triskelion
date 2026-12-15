@@ -1,0 +1,854 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{ragged2e}
+\newcolumntype{L}{>{\RaggedRight\arraybackslash}X}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!70!black,
+  citecolor=blue!70!black,
+  urlcolor=blue!70!black
+}
+\emergencystretch=2em
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}{Proposition}[section]
+\newtheorem{lemma}{Lemma}[section]
+\newtheorem{remark}{Remark}[section]
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\ROTL}{\operatorname{ROTL}}
+\newcommand{\ROTR}{\operatorname{ROTR}}
+\newcommand{\wt}{\operatorname{wt}}
+
+\title{\textbf{Triskelion-384: Design Specification and Implementation Report for a $C_3$-Symmetric ARX-M Permutation and Duplex Sponge AEAD}}
+
+\author{
+  Sean Mullins (Hexaven) \\
+  \small Independent Researcher \\
+  \small \href{https://orcid.org/0009-0003-1101-4221}{ORCID: 0009-0003-1101-4221} \\
+  \small \texttt{Sean.Mullins.Tech@gmail.com} \quad \textbar{} \quad \url{https://github.com/Hexaven/Triskelion}
+}
+
+\date{\today}
+
+\begin{document}
+\maketitle
+\begin{center}
+\small
+Copyright \textcopyright{} 2026 Sean Mullins. Paper text and figures are licensed under
+\href{https://creativecommons.org/licenses/by/4.0/}{CC-BY-4.0}.
+\end{center}
+
+\begin{abstract}
+This report presents the design specification and reference implementation for \textbf{Triskelion-384} (repository release \texttt{0.1.0}, protocol format~\texttt{1}), an experimental 384-bit bijective permutation and keyed Duplex Sponge Authenticated Encryption with Associated Data (AEAD) scheme parameterized with a 256-bit key, 128-bit nonce, 256-bit authentication tag, 128-bit rate, and 256-bit hidden capacity. Structurally inspired by the three-branch cyclic coupling of $C_3$-symmetric Lorenz covers, the round function operates strictly in exact discrete arithmetic over $(\Z/2^{128}\Z)^3$ without lookup tables, combining modular addition, bitwise XOR, right-shift non-triangular folds, asymmetrically odd-masked modular multiplication, and prime cyclic rotations.
+
+The motivating three-branch geometry is explicitly separated from the discrete algebraic construction, with no security claims derived from continuous chaos or topology. This report specifies the protocol-1 permutation and AEAD algorithms alongside the 192-bit sibling (\textbf{Triskelion-192}), proves unconditional round bijectivity, documents arithmetic design motivations, publishes bit-exact Known-Answer Test (KAT) vectors verified across C99, Python~3, and Rust implementations, reports bounded full-width Z3 \texttt{QF\_BV} smoke-check observations, and records optimized MSVC x64 software throughput measurements ($277.4$--$280.0\;\text{MiB/s}$ raw $P_{15}$ and $138.4$--$143.3\;\text{MiB/s}$ 4096-byte AEAD using native \texttt{\_umul128}). Full-round differential, linear, integral, algebraic, side-channel, and exact-mode AEAD security proofs remain open work. \emph{Triskelion-384 is an unaudited experimental design and must not be used to protect sensitive production data.}
+\end{abstract}
+
+\noindent\textbf{Keywords:} Symmetric permutation, ARX-M, Duplex Sponge, AEAD, Modular multiplication, T-functions, SMT smoke auditing, Triskelion-384.
+
+% ==============================================================================
+\section{Introduction}
+\label{sec:intro}
+% ==============================================================================
+
+\subsection{Motivation: Table-Free ARX-M Permutations and Discrete Boundaries}
+\label{sec:intro-motivation}
+
+Modern symmetric cryptography frequently builds authenticated encryption from fixed cryptographic permutations—as in Keccak/SHA-3~\cite{bertoni2011} and Ascon~\cite{dobraunig2021}—paired with table-free \emph{Addition--Rotation--XOR} (ARX) or bitsliced round functions~\cite{bernstein2008}. Avoiding secret-indexed lookup tables (S-boxes) reduces exposure to cache-timing side channels on general-purpose CPUs and keeps the entire permutation state compact.
+
+Within table-free designs, combining modular multiplication modulo $2^w$ with ARX operations—forming an \emph{ARX-M} round—introduces rapid carry-driven nonlinearity, but also exposes subtle algebraic pitfalls. As shown by Klimov and Shamir's theory of \emph{T-functions}~\cite{klimov2003,klimov2004}, compositions of modular addition, modular multiplication, bitwise logic, and left shifts propagate information strictly from least-significant bits (LSBs) toward most-significant bits (MSBs). Without explicit downward bit mixing (right shifts or cyclic rotations) and care around even zero divisors in $\Z/2^w\Z$, high-order bits decouple or collapse modulo $2^w$.
+
+Separately, numerous proposals have attempted to construct ciphers directly from continuous chaotic differential equations. As surveyed by Alvarez and Li~\cite{alvarez2006}, direct continuous chaos ciphers suffer from non-associative floating-point divergence across platforms, short discretized cycles, and phase-space reconstruction attacks via Takens' delay-embedding theorem~\cite{takens1981}. \textbf{Triskelion-384} makes no use of floating-point dynamics or continuous chaos; it borrows only a three-branch cyclic coupling topology as a visual and structural motif and defines every operation in exact integer arithmetic over $(\Z/2^{128}\Z)^3$.
+
+\subsection{Geometric Inspiration and Scope Boundary}
+\label{sec:intro-geometry}
+
+The name and three-arm cyclic coupling $(A, B, C) \mapsto (B', C', A')$ of Triskelion are visually inspired by the three-wing $C_3$ symmetric cover of the classical Lorenz system~\cite{lorenz1963} constructed by Miranda and Stone~\cite{miranda1993} and studied in symmetry-lifted dynamical systems~\cite{gilmore2007}. In that continuous geometry, trajectories circulate through three rotationally symmetric lobes in cyclic order.
+
+\begin{remark}[Scope Boundary]
+\label{rem:scope-boundary}
+The $C_3$ Miranda--Stone geometry—and the companion interactive WebGL visualizer in \texttt{visualizer/index.html}—serve strictly as architectural inspiration and pedagogical visualization. \textbf{Triskelion-384} is defined entirely over the finite ring $(\Z/2^{128}\Z)^3$, and no cryptographic property or security claim relies on Lyapunov exponents, ergodicity, dynamical templates, or knot invariants. Any security assessment must rest exclusively on discrete symmetric cryptanalysis.
+\end{remark}
+
+\subsection{Proposed Security Targets and Explicit Non-Claims}
+\label{sec:intro-claims}
+
+Triskelion-384 is parameterized to provide a $384$-bit internal state ($r = 128$-bit rate, $c = 256$-bit capacity) with a $256$-bit key, $128$-bit nonce, and $256$-bit tag. In the idealized random-permutation model, choosing $c = 256$ motivates a classical $2^{128}$ inner-state collision margin and a $128$-bit generic margin against Grover-accelerated key search, while offering double the per-permutation rate of a 64-bit-rate sponge~\cite{bertoni2011,dobraunig2021}.
+
+Table~\ref{tab:targets} states the \emph{proposed security targets} and parameter motivations for \textbf{Triskelion-384 AEAD} under a nonce-respecting adversary. These entries are unproved design targets, not established security bounds for the concrete instantiated permutations $P_{15}$ and $P_9$. Let $D$ denote the total number of 128-bit associated-data and payload blocks processed under a single secret key $K \in \{0,1\}^{256}$.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Proposed Triskelion-384 Security Targets (Not Established Bounds)}
+\label{tab:targets}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}L L c@{}}
+\toprule
+\textbf{Target Property} & \textbf{Intended Adversarial Model} & \textbf{Target Level (bits)} \\
+\midrule
+Confidentiality (IND-CPA) & Single-key, nonce-respecting, $D \le 2^{64}$ blocks & $256$ (key) / $128$ (generic cap.) \\
+Integrity (INT-CTXT) & Single-key, nonce-respecting, $V \le 2^{64}$ forgeries & $128$ (generic cap.) / $256$ (tag) \\
+Key Recovery ($P_{15}/P_9$) & Chosen-nonce, chosen-plaintext, $D \le 2^{64}$ & $256$ (classical) / $128$ (Grover) \\
+Permutation Security & Structural distinguisher on $P_{15}$ & Target: none $< 2^{256}$ (open) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Explicit Non-Claims.}
+No security or verification is claimed in the following regimes:
+\begin{itemize}
+  \item \textbf{Concrete Cryptanalytic Security:} Full-round differential, linear, integral, division-property, rotational-XOR, algebraic, and exact-mode AEAD reductions are currently \emph{unknown / not established}.
+  \item \textbf{Nonce Misuse:} Repeating a $(K, N)$ pair across distinct messages with identical associated data immediately exposes $M_0 \oplus M'_0 = C_0 \oplus C'_0$ on the first 16-byte block and compromises duplex sponge confidentiality and integrity.
+  \item \textbf{Related-Key, Known-Key, and Quantum-Query Models:} No targets are proposed against related-key adversaries or quantum superposition queries (Q2 model).
+  \item \textbf{Release of Unverified Plaintext (RUP) and Physical Side Channels:} While the C decryption implementation verifies the tag before writing plaintext in a second pass,   this report does not claim formal RUP security, compiler-verified secret zeroization, or blanket constant-time / physical side-channel resistance across compilers and microarchitectures (Section~\ref{sec:impl-sidechannel}).
+\end{itemize}
+
+\subsection{Contributions and Organization}
+\label{sec:intro-contrib}
+
+This report documents the \texttt{0.1.0} release artifacts (protocol format~\texttt{1}) in four parts:
+\begin{enumerate}
+  \item \textbf{Exact Specification and Bijectivity Proof:} Complete bit-level specification of \textbf{Triskelion-384} ($P_{15}, P_9$, Duplex Sponge AEAD) and its 192-bit sibling \textbf{Triskelion-192}, together with a constructive proof of unconditional permutation bijectivity (Section~\ref{sec:spec} and Appendix~\ref{app:inverse}).
+  \item \textbf{Algebraic Design Rationale:} Analysis of the ring-theoretic properties (right-shift non-triangular folds, asymmetric odd-factor masking, and single-round MSB carry activation) that motivate the round structure without overstating them as full-round attack bounds (Sections~\ref{sec:prelim} and~\ref{sec:rationale}).
+  \item \textbf{Reproducible Verification and Bounded Z3 Smoke Checks:} Bit-exact cross-language KAT vectors across C99, Python~3, and Rust, plus full-width Z3 \texttt{QF\_BV} symbolic-concrete equivalence checks and bounded 15-second differential smoke queries (Section~\ref{sec:smt} and Appendix~\ref{app:kat}).
+  \item \textbf{Optimized Reference Benchmarks and Open Research Agenda:} Repeated Release-mode MSVC x64 throughput and RDTSC cycle measurements for both native \texttt{\_umul128} and portable C99 limb paths, paired with an explicit roadmap of unexecuted statistical campaigns and open cryptanalysis targets (Sections~\ref{sec:empirical}--\ref{sec:challenges}).
+\end{enumerate}
+
+% ==============================================================================
+\section{Mathematical Preliminaries}
+\label{sec:prelim}
+% ==============================================================================
+
+\subsection{Notation, Endianness, and Ring Arithmetic}
+\label{sec:prelim-notation}
+
+Let $w \in \{64, 128\}$ denote the arm word width of a shipped Triskelion family member (\textbf{Triskelion-192} at $w=64$ and \textbf{Triskelion-384} at $w=128$), so that the internal state consists of three words $S = (A, B, C) \in (\Z/2^w\Z)^3$ of total bit length $b = 3w$. Elements of the finite residue ring $R_w = \Z/2^w\Z$ are identified with bit-vectors in $\mathbb{F}_2^w$ via
+\begin{equation}
+  x \;\longleftrightarrow\; (x_{w-1}, \dots, x_1, x_0) \in \mathbb{F}_2^w,
+  \qquad
+  x = \sum_{i=0}^{w-1} x_i 2^i \pmod{2^w},
+  \label{eq:bin-iso}
+\end{equation}
+where $x_0$ is the LSB and $x_{w-1}$ is the MSB. All conversions between byte strings and $w$-bit words use \textbf{little-endian} byte order: $(m_0, m_1, \dots, m_{w/8 - 1}) \mapsto \sum_{j=0}^{w/8 - 1} m_j 2^{8j} \in R_w$.
+
+Operators on $R_w$ are denoted as follows:
+\begin{itemize}
+  \item $+$, $-$, and $\cdot$ denote unsigned addition, subtraction, and multiplication modulo $2^w$.
+  \item $\oplus$, $\wedge$, $\vee$, and $\neg$ denote bitwise XOR, AND, OR, and complement on $\mathbb{F}_2^w$.
+  \item $x \ll k$ and $x \gg k$ denote logical (zero-filled) left and right shifts by $k \in \{0, \dots, w-1\}$ bits.
+  \item $\ROTL_w(x, k) = (x \ll k) \vee (x \gg (w - k))$ and $\ROTR_w(x, k) = \ROTL_w(x, w - k)$ denote cyclic rotations modulo $w$.
+  \item $\wt(x) = \sum_{i=0}^{w-1} x_i$ denotes Hamming weight, extended additively to tuples.
+  \item $x \parallel y$ denotes concatenation, and $|X|$ denotes the byte length of $X$ unless noted in bits.
+\end{itemize}
+
+\subsection{Elementary Branch Bijections on $R_w^3$}
+\label{sec:prelim-bijection}
+
+Each round of Triskelion is composed from elementary single-branch updates analogous to generalized unbalanced Feistel networks~\cite{nyberg1996}.
+
+\begin{lemma}[Elementary Branch Bijectivity]
+\label{lem:branch-bij}
+Let $R_w = \Z/2^w\Z$, let $\star \in \{+, \oplus\}$ be either group law on $R_w$ (with inverse $\star^{-1} \in \{-, \oplus\}$), let $\rho: R_w \to R_w$ be a bijection, and let $F: R_w^2 \to R_w$ be an arbitrary (not necessarily invertible) function. Then the single-branch map $\Psi: R_w^3 \to R_w^3$ updating branch $i \in \{0,1,2\}$ by
+\[
+  \Psi(X_0, X_1, X_2) = (Y_0, Y_1, Y_2),
+  \quad\text{where}\quad
+  Y_j = \begin{cases}
+    \rho\bigl(X_i \star F(X_{i+1 \bmod 3},\, X_{i+2 \bmod 3})\bigr), & j = i, \\
+    X_j, & j \neq i,
+  \end{cases}
+\]
+is unconditionally bijective on $R_w^3$, with exact inverse leaving $Y_j$ ($j \neq i$) unchanged and setting
+\[
+  X_i = \rho^{-1}(Y_i) \star^{-1} F(Y_{i+1 \bmod 3},\, Y_{i+2 \bmod 3}).
+\]
+\end{lemma}
+
+\begin{proof}
+Because $Y_j = X_j$ for $j \neq i$, the pair $(X_{i+1 \bmod 3}, X_{i+2 \bmod 3})$ equals the corresponding output pair directly. Applying $\rho^{-1}$ to $Y_i$ and then $\star^{-1}$ with the recomputed $F$ value uniquely recovers $X_i$ because $(R_w, \star)$ is a group.
+\end{proof}
+
+\subsection{T-Functions, Non-Triangular Folds, and Unit-Group Multiplication}
+\label{sec:prelim-tfunc}
+
+Three elementary algebraic facts over $R_w = \Z/2^w\Z$ underpin the construction of the Triskelion nonlinear hubs.
+
+\subsubsection{T-Function Triangularity}
+Following Klimov and Shamir~\cite{klimov2003,klimov2004}, a mapping $T: R_w^m \to R_w^n$ is a \emph{T-function} if output bit $i$ depends solely on input bits $0, 1, \dots, i$ for every $0 \le i < w$. Modular addition, modular multiplication, bitwise Boolean operations, and logical left shifts are all T-functions, and T-functions are closed under composition.
+
+\begin{proposition}[Upper-Bit Decoupling of T-Functions]
+\label{prop:tfunc-decouple}
+If $T: R_w^m \to R_w^n$ is a T-function and $X \equiv X' \pmod{2^k}$, then $T(X) \equiv T(X') \pmod{2^k}$. In particular, flipping any MSB ($X' = X \oplus 2^{w-1} e_j$) leaves bits $0, \dots, w-2$ of $T(X)$ strictly invariant.
+\end{proposition}
+
+\subsubsection{Right-Shift Non-Triangular Folding}
+To inject upper bits downward prior to multiplication without losing bijectivity on the operand, Triskelion applies the linear right-shift fold $\phi_s(x) = x \oplus (x \gg s)$ for $1 \le s < w$.
+
+\begin{lemma}[Bijectivity and Downward Diffusion of $\phi_s$]
+\label{lem:fold-bij}
+For any $1 \le s < w$, $\phi_s(x) = x \oplus (x \gg s)$ is an $\mathbb{F}_2$-linear bijection on $\mathbb{F}_2^w$ with inverse
+\begin{equation}
+  \phi_s^{-1}(y) = \bigoplus_{j=0}^{\lceil w/s \rceil - 1} (y \gg js).
+  \label{eq:fold-inv}
+\end{equation}
+Moreover, $\phi_s$ is not a T-function: for every $i \in \{s, \dots, w-1\}$, input bit $x_i$ enters output bit $i - s$, and in particular the MSB $x_{w-1}$ enters position $w - 1 - s < w - 1$.
+\end{lemma}
+
+\begin{proof}
+Let $R_s \in \mathbb{F}_2^{w \times w}$ be the matrix of $x \mapsto x \gg s$. Because $R_s^d = 0$ for $d = \lceil w/s \rceil$, the identity $(I_w \oplus R_s)\bigl(\bigoplus_{j=0}^{d-1} R_s^j\bigr) = I_w \oplus R_s^d = I_w$ establishes both bijectivity and~\eqref{eq:fold-inv}.
+\end{proof}
+
+\subsubsection{Unit-Group Multiplication and Asymmetric LSB Balance}
+The multiplicative unit group of $R_w = \Z/2^w\Z$ is the set of odd residues $R_w^\times = \{2k+1 : 0 \le k < 2^{w-1}\}$ of order $2^{w-1}$, while non-zero even residues are zero divisors.
+
+\begin{lemma}[Odd-Factor Bijectivity and Dynamic LSB Parity]
+\label{lem:odd-mul}
+Consider the bilinear product $P(u, v) = u \cdot v \bmod 2^w$ on $R_w \times R_w$.
+\begin{enumerate}
+  \item \textbf{Zero-divisor collapse:} If $v = 2^t v'$ with $t \ge 1$ and $v'$ odd, then $u \mapsto u \cdot v \bmod 2^w$ is $2^t$-to-$1$ onto $2^t R_w$, forcing the $t$ LSBs of $P(u, v)$ to zero identically.
+  \item \textbf{Unit-group bijectivity:} If $v = \tilde{v} \vee 1 \in R_w^\times$, then for every fixed $\tilde{v} \in R_w$ the map $u \mapsto u \cdot (\tilde{v} \vee 1) \bmod 2^w$ is a bijection on $R_w$. If $u$ is uniform on $R_w$ and independent of $\tilde{v}$, then $P(u, \tilde{v} \vee 1)$ is uniform on $R_w$.
+  \item \textbf{Asymmetric LSB balance:} Under $P(u, \tilde{v} \vee 1)$, bit~$0$ satisfies $P(u, \tilde{v} \vee 1)_0 = u_0$ (balanced when $u_0$ is balanced). By contrast, forcing \emph{both} operands odd locks $P(\tilde{u} \vee 1, \tilde{v} \vee 1)_0 \equiv 1 \pmod 2$ identically.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Statement~(1) follows from $2^t(u + 2^{w-t})v' \equiv 2^t u v' \pmod{2^w}$. For~(2), every $v \in R_w^\times$ has a unique inverse $v^{-1} \in R_w^\times$, so multiplication by $v$ permutes $R_w$. Statement~(3) follows by reducing $u \cdot v$ modulo~$2$.
+\end{proof}
+
+\subsubsection{Modular Addition XOR-Differential Boundary}
+By Lipmaa and Moriai~\cite{lipmaa2001}, the XOR-differential probability $\mathrm{xdp}^+(\alpha, \beta \to \gamma) = \Pr_{x,y}[((x\oplus\alpha)+(y\oplus\beta))\oplus(x+y)=\gamma]$ satisfies $\mathrm{xdp}^+(2^{w-1}, 0 \to 2^{w-1}) = 1$, because adding $2^{w-1}$ modulo $2^w$ produces no carry-out into any lower bit. Thus, an isolated MSB difference passes through modular addition deterministically unless folded or rotated downward beforehand.
+
+\subsection{Generic Keyed Duplex Sponge Motivation}
+\label{sec:prelim-sponge}
+
+Triskelion-384 follows the keyed Duplex Sponge AEAD paradigm~\cite{bertoni2011,dobraunig2021}, splitting its $b$-bit state into an $r$-bit rate and $c$-bit hidden capacity ($b = r + c$). In the idealized random-permutation model (treating the underlying permutations $P_a, P_b$ as independent uniformly random permutations), unkeyed sponge indifferentiability holds up to the birthday term $\mathcal{O}(q^2 / 2^{c+1})$~\cite{bertoni2008}, while keyed duplex analyses~\cite{jovanovic2014,mennink2015} for related constructions motivate asymptotic generic limits of the form
+\begin{equation}
+  \mathrm{Adv}^{\mathrm{AE}}_{\mathrm{ideal}}(D, V, N_{\mathrm{off}})
+  \;\lesssim\;
+  \frac{D^2}{2^{c+1}}
+  \;+\; \frac{D \cdot N_{\mathrm{off}}}{2^c}
+  \;+\; \frac{N_{\mathrm{off}}}{2^k}
+  \;+\; \frac{V}{2^{\min(c, \tau)}}
+  \label{eq:duplex-bound}
+\end{equation}
+for $D$ online block queries, $V$ forgery attempts, and $N_{\mathrm{off}}$ offline permutation queries.
+
+\begin{remark}[Parameter Motivation vs.\ Concrete Mode Reduction]
+\label{rem:generic-vs-concrete}
+Expression~\eqref{eq:duplex-bound} is cited solely as generic parameter motivation for choosing $c = 256, k = 256, \tau = 256$ over $c = 128$ (where $D^2 / 2^{129}$ reaches $1/2$ at $D = 2^{64}$ blocks). Because the cited theorems analyze related idealized duplex constructions rather than an exact-mode proof for the concrete Triskelion-384 padding, key-wrapping, and instantiated permutations $P_{15}, P_9$,~\eqref{eq:duplex-bound} is \emph{not} a proved security bound for Triskelion-384.
+\end{remark}
+
+% ==============================================================================
+\section{Specification of Triskelion-384 (Protocol Format 1)}
+\label{sec:spec}
+% ==============================================================================
+
+\subsection{State Layout, Constants, and Prime Rotation Schedule}
+\label{sec:spec-params}
+
+The internal state of \textbf{Triskelion-384} consists of $b = 384$ bits partitioned into three 128-bit unsigned arms
+\begin{equation}
+  S = (A, B, C) \in (\Z/2^{128}\Z)^3,
+  \label{eq:state}
+\end{equation}
+where $A$ is the $128$-bit rate ($r = 128$) and $(B, C)$ is the $256$-bit hidden capacity ($c = 256$). Serialization to and from 48-byte buffers encodes each arm in little-endian byte order via $\mathrm{LE}_{128}: \{0,1\}^{128} \leftrightarrow \Z/2^{128}\Z$.
+
+\paragraph{Architectural Constants.}
+Triskelion-384 defines two 128-bit constants:
+\begin{itemize}
+  \item \textbf{Round Constant Generator ($\Phi_{128}$):} Derived from the fractional part of the golden ratio $(\sqrt{5}-1)/2$ scaled to $2^{128}$ and forced odd~\cite{rivest1995}:
+  \begin{equation}
+    \Phi_{128}
+    \;=\; \bigl\lfloor 2^{128} \cdot \tfrac{\sqrt{5}-1}{2} \bigr\rfloor \vee 1
+    \;=\; \texttt{0x9E3779B97F4A7C15F39CC0605CEDC835}.
+    \label{eq:phi128}
+  \end{equation}
+  Round $r \in \{0, 1, \dots, N-1\}$ uses the additive constant
+  \begin{equation}
+    rc_r \;=\; (r + 1) \cdot \Phi_{128} \pmod{2^{128}}.
+    \label{eq:rc}
+  \end{equation}
+  Since $\Phi_{128} \in R_{128}^\times$, the sequence $rc_r$ has period $2^{128}$, making all constants across any practical round count pairwise distinct.
+
+  \item \textbf{Domain Initialization Vector ($\mathrm{IV}_{384}$):} Frozen protocol-1 domain constant:
+  \begin{equation}
+    \mathrm{IV}_{384}
+    \;=\; \texttt{0x545249534B454C494F4E3338345F5633},
+    \label{eq:iv384}
+  \end{equation}
+  with 64-bit limbs $\mathrm{IV}_{384}.\mathrm{hi} =
+  \texttt{0x545249534B454C49}$ and $\mathrm{IV}_{384}.\mathrm{lo} =
+  \texttt{0x4F4E3338345F5633}$. This value is part of the protocol-1
+  specification; changing it would define different ciphertext and tag
+  mappings and require a new set of KATs.
+\end{itemize}
+
+\paragraph{Prime Rotation and Fold-Shift Schedules.}
+Round $r$ selects a triple of left-rotation offsets $(\alpha_q, \beta_q, \gamma_q)$ indexed by $q = r \bmod 3$ from Table~\ref{tab:rot-schedule}, while the two nonlinear hubs apply four fixed odd-prime right-shift folds:
+\begin{equation}
+  (s_{1,L},\, s_{1,R},\, s_{2,L},\, s_{2,R}) \;=\; (59,\, 67,\, 53,\, 73).
+  \label{eq:shift-schedule}
+\end{equation}
+
+\begin{table}[h]
+\centering
+\caption{3-Cycle Prime Rotation Schedule $(\alpha_q, \beta_q, \gamma_q)$ for Triskelion-384 ($w = 128$)}
+\label{tab:rot-schedule}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+\textbf{Phase $q = r \bmod 3$} & \textbf{Pre-Mix $\alpha_q$ (Arm $C$)} & \textbf{Hub 1 $\beta_q$ (Arm $C$)} & \textbf{Hub 2 $\gamma_q$ (Arm $B$)} \\
+\midrule
+$0$ & $23$ & $53$ & $89$ \\
+$1$ & $29$ & $61$ & $97$ \\
+$2$ & $37$ & $71$ & $107$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------------------------
+\subsection{Round Function $R_r$, Full Permutation $P_N$, and Bijectivity}
+\label{sec:spec-round}
+
+Let $\phi_s(x) = x \oplus (x \gg s)$. Given input state $S^{(r)} = (A, B, C) \in R_{128}^3$ and round index $r \in \{0, \dots, N-1\}$ with $q = r \bmod 3$, the forward round $R_r: R_{128}^3 \to R_{128}^3$ computes $S^{(r+1)} = (A', B', C')$ in four sequential steps:
+
+\begingroup
+\small
+\begin{align}
+  &\text{\textbf{Step 1 (Pre-Mix \& Arm $C$ Injection)}} \nonumber\\
+  A_1 &= \bigl((A + B + rc_r) \bmod 2^{128}\bigr) \oplus \ROTL_{128}(C, \alpha_q),
+  \label{eq:step1} \\[4pt]
+  \text{\textbf{Step 2 (Nonlinear Hub 1, $A_1, B \to C$):}} \quad
+  h_{1,L} &= \phi_{59}(A_1), \qquad h_{1,R} = \phi_{67}(B) \vee 1, \nonumber \\
+  C_1 &= \ROTL_{128}\bigl((C + h_{1,L} \cdot h_{1,R}) \bmod 2^{128},\; \beta_q\bigr),
+  \label{eq:step2} \\[4pt]
+  \text{\textbf{Step 3 (Nonlinear Hub 2, $C_1, A_1 \to B$):}} \quad
+  h_{2,L} &= \phi_{53}(C_1), \qquad h_{2,R} = \phi_{73}(A_1) \vee 1, \nonumber \\
+  B_1 &= \ROTL_{128}\bigl((B + h_{2,L} \cdot h_{2,R}) \bmod 2^{128},\; \gamma_q\bigr),
+  \label{eq:step3} \\[4pt]
+  \text{\textbf{Step 4 (Cross-Arm Fold \& $C_3$ Rotation):}} \quad
+  A_2 &= A_1 \oplus B_1 \oplus C_1, \nonumber \\
+  (A', B', C') &= (B_1,\; C_1,\; A_2).
+  \label{eq:step4}
+\end{align}
+\endgroup
+
+The $N$-round permutation is $P_N = R_{N-1} \circ \cdots \circ R_1 \circ R_0$. Triskelion-384 AEAD uses $P_{15}$ ($N = 15$, five $C_3$ cycles) for initialization and finalization, and $P_9$ ($N = 9$, three $C_3$ cycles) for per-block absorption and encryption.
+
+\begin{theorem}[Unconditional Bijectivity of $P_N$]
+\label{thm:bijectivity}
+For every $r \ge 0$, the round map $R_r: R_{128}^3 \to R_{128}^3$ defined by~\eqref{eq:step1}--\eqref{eq:step4} is a bijection on $R_{128}^3$. Consequently, for every $N \ge 1$, $P_N$ is a bijection with exact inverse $P_N^{-1} = R_0^{-1} \circ R_1^{-1} \circ \cdots \circ R_{N-1}^{-1}$.
+\end{theorem}
+
+\begin{proof}
+Factor $R_r = \Pi_{C_3} \circ \Psi_4 \circ \Psi_3 \circ \Psi_2 \circ \Psi_{1b} \circ \Psi_{1a}$, where:
+\begin{enumerate}
+  \item $\Psi_{1a}(A,B,C) = (A + B + rc_r,\, B,\, C)$ is a branch-0 update (Lemma~\ref{lem:branch-bij}, $\star = +$, $\rho = \mathrm{id}$).
+  \item $\Psi_{1b}(A_0,B,C) = (A_0 \oplus \ROTL_{128}(C, \alpha_q),\, B,\, C)$ is a branch-0 update ($\star = \oplus$, $\rho = \mathrm{id}$).
+  \item $\Psi_2(A_1,B,C) = (A_1,\, B,\, \ROTL_{128}(C + \phi_{59}(A_1)\cdot(\phi_{67}(B) \vee 1),\, \beta_q))$ is a branch-2 update ($\star = +$, $\rho = \ROTL_{128}(\cdot,\beta_q)$).
+  \item $\Psi_3(A_1,B,C_1) = (A_1,\, \ROTL_{128}(B + \phi_{53}(C_1)\cdot(\phi_{73}(A_1) \vee 1),\, \gamma_q),\, C_1)$ is a branch-1 update ($\star = +$, $\rho = \ROTL_{128}(\cdot,\gamma_q)$).
+  \item $\Psi_4(A_1,B_1,C_1) = (A_1 \oplus B_1 \oplus C_1,\, B_1,\, C_1)$ is a branch-0 update ($\star = \oplus$, $\rho = \mathrm{id}$).
+  \item $\Pi_{C_3}(A_2, B_1, C_1) = (B_1, C_1, A_2)$ is a coordinate permutation with inverse $\Pi_{C_3}^{-1}(A',B',C') = (C',A',B')$.
+\end{enumerate}
+Each factor is bijective by Lemma~\ref{lem:branch-bij}, so $R_r$ and $P_N$ are unconditionally bijective. Explicit equations for $R_r^{-1}$ appear in Appendix~\ref{app:inverse}.
+\end{proof}
+
+% ------------------------------------------------------------------------------
+\subsection{Duplex Sponge AEAD Mode}
+\label{sec:spec-aead}
+
+Triskelion-384 AEAD uses a key-wrapped Duplex Sponge mode. Its key, nonce, tag,
+rate, and capacity lengths are respectively
+\[
+  (k,\nu,\tau,r,c)=(256,128,256,128,256)\ \text{bits},
+\]
+with round counts $(a,b_{\mathrm{rnd}})=(15,9)$. Both encryption and decryption
+execute only the forward permutation $P_N$.
+
+\paragraph{Padding, Domain Separation, and Key Wrapping.}
+For any non-empty associated data string $AD \in (\{0,1\}^8)^+$, byte-oriented $10^*$ padding appends $\texttt{0x80}$ followed by zero bytes to a multiple of 16 bytes:
+\begin{equation}
+  \mathrm{pad}_{16}(AD) \;=\; AD \parallel \texttt{0x80} \parallel \texttt{0x00}^{(15 - (|AD| \bmod 16)) \bmod 16}.
+  \label{eq:pad16}
+\end{equation}
+When $|AD| = 0$, the AD absorption loop is skipped. Immediately after Phase~2 (whether or not $AD$ was empty), the 1-bit domain separator $C \leftarrow C \oplus 1$ is applied before payload processing. For the payload, the trailing $\ell = |M| \bmod 16 \in \{0, \dots, 15\}$ bytes are processed into the rate word $A$, $\texttt{0x80}$ is XORed into byte index $\ell$ of $A$, and the state proceeds directly into key-wrapped finalization $P_{15}$ without an intervening $P_9$ call. The key $(K_0, K_1)$ is XORed into $(B, C)$ immediately after initialization $P_{15}$, immediately before finalization $P_{15}$, and immediately after finalization $P_{15}$ to form $T$.
+
+\paragraph{Authenticate-First Decryption Flow.}
+Because updating the sponge state during decryption overwrites the rate bytes directly with the incoming ciphertext blocks $C_i$ (and $C_{\mathrm{rem}}$), tag verification depends exclusively on $(K, N, AD, C_{\mathrm{in}})$ and does not require emitting plaintext first. Algorithm~\ref{alg:aead-dec} reflects the authenticate-first, two-pass structure implemented in the C library: Pass~1 absorbs $C_{\mathrm{in}}$ and checks $T \stackrel{?}{=} T'$ via a fixed-iteration XOR-accumulate comparison; Pass~2 replays the saved post-AD state to materialize plaintext $M_{\mathrm{out}}$ \emph{only} after tag verification succeeds (zeroing the caller-supplied output buffer on tag mismatch). The Python and Rust reference implementations compute the exact same mathematical function while buffering plaintext internally and withholding it on authentication failure. No formal RUP security or compiler-resistant secret zeroization is claimed.
+
+On valid messages, Pass~1 and Pass~2 each execute $P_9$ for every full payload
+block. Therefore the C decrypt path performs approximately twice the
+per-block permutation work of the encrypt path. This is an explicit
+implementation trade-off: greater CPU cost in exchange for not writing
+unauthenticated plaintext into the caller's output buffer.
+
+\begin{algorithm}[H]
+\caption{\textsc{Triskelion384-AEAD-Encrypt}$(K, N, AD, M)$}
+\label{alg:aead-enc}
+\begin{algorithmic}[1]
+\Require Key $K \in \{0,1\}^{256}$, Nonce $N \in \{0,1\}^{128}$, $AD \in (\{0,1\}^8)^*$, Plaintext $M \in (\{0,1\}^8)^*$
+\Ensure Ciphertext $C_{\mathrm{out}} \in (\{0,1\}^8)^{|M|}$, Tag $T \in \{0,1\}^{256}$
+\Statex \textit{// Phase 1: Initialization \& Key Wrapping}
+\State $K_0 \gets \mathrm{LE}_{128}(K[0..15])$; \quad $K_1 \gets \mathrm{LE}_{128}(K[16..31])$; \quad $N_0 \gets \mathrm{LE}_{128}(N)$
+\State $(A, B, C) \gets P_{15}(\mathrm{IV}_{384} \oplus N_0,\; K_0,\; K_1)$
+\State $(B, C) \gets (B \oplus K_0,\; C \oplus K_1)$
+\Statex \textit{// Phase 2: Associated Data Absorption \& Domain Separation}
+\If{$|AD| > 0$}
+  \State Partition $\mathrm{pad}_{16}(AD)$ into 16-byte blocks $AD_0 \parallel \cdots \parallel AD_m$
+  \For{$i = 0$ \textbf{to} $m$}
+    \State $A \gets A \oplus \mathrm{LE}_{128}(AD_i)$; \quad $(A, B, C) \gets P_9(A, B, C)$
+  \EndFor
+\EndIf
+\State $C \gets C \oplus 1$
+\Statex \textit{// Phase 3: Plaintext Encryption}
+\State Split $M$ into $t = \lfloor |M|/16 \rfloor$ full 16-byte blocks $M_0, \dots, M_{t-1}$ and remainder $M_{\mathrm{rem}}$ of $\ell = |M| \bmod 16$ bytes
+\For{$i = 0$ \textbf{to} $t - 1$}
+  \State $A \gets A \oplus \mathrm{LE}_{128}(M_i)$; \quad $C_i \gets \mathrm{LE}_{128}^{-1}(A)$; \quad $(A, B, C) \gets P_9(A, B, C)$
+\EndFor
+\State $R[0..15] \gets \mathrm{LE}_{128}^{-1}(A)$
+\For{$j = 0$ \textbf{to} $\ell - 1$}
+  \State $R[j] \gets R[j] \oplus M_{\mathrm{rem}}[j]$; \quad $C_{\mathrm{rem}}[j] \gets R[j]$
+\EndFor
+\State $R[\ell] \gets R[\ell] \oplus \texttt{0x80}$; \quad $A \gets \mathrm{LE}_{128}(R)$
+\State $C_{\mathrm{out}} \gets C_0 \parallel \cdots \parallel C_{t-1} \parallel C_{\mathrm{rem}}$
+\Statex \textit{// Phase 4: Finalization \& Tag Extraction}
+\State $(A, B, C) \gets P_{15}(A,\; B \oplus K_0,\; C \oplus K_1)$
+\State $T \gets \mathrm{LE}_{128}^{-1}(B \oplus K_0) \parallel \mathrm{LE}_{128}^{-1}(C \oplus K_1)$
+\State \Return $(C_{\mathrm{out}}, T)$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{\textsc{Triskelion384-AEAD-Decrypt}$(K, N, AD, C_{\mathrm{in}}, T)$ (Authenticate-First Two-Pass)}
+\label{alg:aead-dec}
+\begin{algorithmic}[1]
+\Require Key $K \in \{0,1\}^{256}$, Nonce $N \in \{0,1\}^{128}$, $AD \in (\{0,1\}^8)^*$, Ciphertext $C_{\mathrm{in}}$, Tag $T \in \{0,1\}^{256}$
+\Ensure Plaintext $M_{\mathrm{out}} \in (\{0,1\}^8)^{|C_{\mathrm{in}}|}$ if valid, or $\bot$ on authentication failure
+\State Execute Phases 1 and 2 of Algorithm~\ref{alg:aead-enc} to obtain $(A_{\mathrm{init}}, B_{\mathrm{init}}, C_{\mathrm{init}})$ and $(K_0, K_1)$
+\State Split $C_{\mathrm{in}}$ into $t = \lfloor |C_{\mathrm{in}}|/16 \rfloor$ full 16-byte blocks $C_0, \dots, C_{t-1}$ and remainder $C_{\mathrm{rem}}$ of $\ell = |C_{\mathrm{in}}| \bmod 16$ bytes
+\Statex \textit{// Pass 1: Authenticate Ciphertext Without Writing Plaintext}
+\State $(A, B, C) \gets (A_{\mathrm{init}}, B_{\mathrm{init}}, C_{\mathrm{init}})$
+\For{$i = 0$ \textbf{to} $t - 1$}
+  \State $A \gets \mathrm{LE}_{128}(C_i)$; \quad $(A, B, C) \gets P_9(A, B, C)$
+\EndFor
+\State $R[0..15] \gets \mathrm{LE}_{128}^{-1}(A)$
+\For{$j = 0$ \textbf{to} $\ell - 1$}
+  \State $R[j] \gets C_{\mathrm{rem}}[j]$
+\EndFor
+\State $R[\ell] \gets R[\ell] \oplus \texttt{0x80}$; \quad $A \gets \mathrm{LE}_{128}(R)$
+\State $(A, B, C) \gets P_{15}(A,\; B \oplus K_0,\; C \oplus K_1)$
+\State $T' \gets \mathrm{LE}_{128}^{-1}(B \oplus K_0) \parallel \mathrm{LE}_{128}^{-1}(C \oplus K_1)$
+\If{$\mathrm{FixedIterXorEq}(T, T') \neq \text{true}$}
+  \State Zeroize caller plaintext buffer (C API) and \Return $\bot$
+\EndIf
+\Statex \textit{// Pass 2: Materialize Plaintext Only After Tag Verification Succeeds}
+\State $(A, B, C) \gets (A_{\mathrm{init}}, B_{\mathrm{init}}, C_{\mathrm{init}})$
+\For{$i = 0$ \textbf{to} $t - 1$}
+  \State $W \gets \mathrm{LE}_{128}(C_i)$; \quad $M_i \gets \mathrm{LE}_{128}^{-1}(A \oplus W)$
+  \State $A \gets W$; \quad $(A, B, C) \gets P_9(A, B, C)$
+\EndFor
+\State $R[0..15] \gets \mathrm{LE}_{128}^{-1}(A)$
+\For{$j = 0$ \textbf{to} $\ell - 1$}
+  \State $M_{\mathrm{rem}}[j] \gets R[j] \oplus C_{\mathrm{rem}}[j]$
+\EndFor
+\State \Return $M_0 \parallel \cdots \parallel M_{t-1} \parallel M_{\mathrm{rem}}$
+\end{algorithmic}
+\end{algorithm}
+
+% ------------------------------------------------------------------------------
+\subsection{Shipped Family Parameterization (Release \texttt{0.1.0})}
+\label{sec:spec-family}
+
+Release~\texttt{0.1.0} ships two concrete word widths sharing the four-step round topology~\eqref{eq:step1}--\eqref{eq:step4}: the primary 128-bit-word \textbf{Triskelion-384} and its 64-bit-word sibling \textbf{Triskelion-192}. Table~\ref{tab:family} summarizes both shipped primitives. Note that \textbf{Triskelion-192} absorbs its 128-bit nonce $(N_0, N_1)$ across two 64-bit initialization calls ($P_{12}(\mathrm{IV}_{192} \oplus N_0, K_0, K_1)$ followed by $P_{12}(A \oplus N_1, B, C)$) using $\mathrm{IV}_{192} = \texttt{0x545249534B313932}$ (\texttt{"TRISK192"}), $\Phi_{64} = \texttt{0x9E3779B97F4A7C15}$, shifts $(29, 33, 27, 37)$, and rotations $((13,29,43),(17,37,53),(19,41,59))$. A scaled 48-bit toy variant is discussed solely as future cryptanalytic work (Section~\ref{sec:challenges}) and is not part of release~\texttt{0.1.0}.
+
+\begin{table}[h]
+\centering
+\caption{Shipped Parameterization of the Triskelion Family (Release \texttt{0.1.0}, Protocol Format~\texttt{1})}
+\label{tab:family}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Parameter} & \textbf{Triskelion-192} & \textbf{Triskelion-384 (Primary)} \\
+\midrule
+Word width $w$ (bits) & $64$ & $\mathbf{128}$ \\
+State width $b = 3w$ (bits) & $192$ & $\mathbf{384}$ \\
+Rate $r$ / Capacity $c$ (bits) & $64$ / $128$ & $\mathbf{128}$ / $\mathbf{256}$ \\
+Key $k$ / Nonce $\nu$ / Tag $\tau$ (bits) & $128$ / $128$ / $128$ & $\mathbf{256}$ / $\mathbf{128}$ / $\mathbf{256}$ \\
+Rounds $(a, b_{\mathrm{rnd}})$ & $(12, 8)$ & $\mathbf{(15, 9)}$ \\
+Generic collision motivation ($c/2$) & $64$ bits & $\mathbf{128}$ \textbf{bits} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Operational Nonce and Data Limits.}
+For \textbf{Triskelion-384 AEAD}, every $(K, N)$ pair MUST be unique under key $K$, and total processed data per key should remain within $D \le 2^{64}$ blocks ($2^{68}$ bytes). Under random 128-bit nonces, messages per key should stay well below $2^{48}$ to keep birthday nonce collisions below $2^{-32}$.
+
+% ==============================================================================
+\section{Algebraic Design Rationale}
+\label{sec:rationale}
+% ==============================================================================
+
+This section documents the arithmetic motivations behind each operation in~\eqref{eq:step1}--\eqref{eq:step4}. All arguments below describe \emph{local single-round structural mechanisms} intended to avoid elementary ARX-M degeneracies; they are design motivations rather than full-round cryptanalytic proofs.
+
+\subsection{Avoiding Elementary ARX-M Degeneracies}
+\label{sec:rationale-degeneracies}
+
+Naive ARX-M round functions over $(\Z/2^w\Z)^3$ are susceptible to three elementary single-round failure modes that directly informed the structure of~\eqref{eq:step1}--\eqref{eq:step4}:
+
+\begin{enumerate}
+  \item \textbf{MSB Truncation Under Affine Oddification:} Enforcing oddness via $x \mapsto 2x + 1$ discards the MSB $x_{w-1}$ modulo $2^w$, because $2(x + 2^{w-1}) + 1 \equiv 2x + 1 \pmod{2^w}$. Combined with $\mathrm{xdp}^+(2^{w-1}, 0 \to 2^{w-1}) = 1$~\cite{lipmaa2001}, a single-bit Arm-$A$ MSB difference passes through $A + B + rc_r$ and is annihilated inside $(2A_1 + 1)\cdot(2B + 1) \bmod 2^w$. Replacing $2x + 1$ with the bijective right-shift fold $\phi_s(x) = x \oplus (x \gg s)$ (Lemma~\ref{lem:fold-bij}) retains MSB information and moves it downward prior to multiplication.
+  \item \textbf{Single-Hub Branch Bypass:} If Arm~$C$ does not enter $(A_1, B)$ before a single nonlinear hub updating $C$, then $\Delta S = (0, 0, 2^{w-1})$ leaves the hub operands invariant and passes through $C + H(A_1, B) \pmod{2^w}$ with probability~$1$. Injecting $\ROTL_{128}(C, \alpha_q)$ into $A_1$ in Step~1 ensures Arm~$C$ influences both hubs in the same round, while chaining Hub~2 ($C_1, A_1 \to B$) after Hub~1 couples all three arms nonlinearly per round.
+  \item \textbf{Dual-Odd LSB Parity Lock:} Forcing \emph{both} hub multiplicands odd via $(\cdot \vee 1)$ locks bit~$0$ of the product to $1$ identically (Lemma~\ref{lem:odd-mul}(3)), inducing an exact affine relation $(C_1)_{\beta_q} = C_0 \oplus 1$ with probability~$1$. Masking only the \emph{right} multiplicand odd ($h_{1,R} = \phi_{67}(B) \vee 1$, $h_{2,R} = \phi_{73}(A_1) \vee 1$) preserves unit-group bijectivity in the left operand (Lemma~\ref{lem:odd-mul}(2)) while restoring balanced, state-dependent product LSBs:
+  \begin{align}
+    (h_{1,L} \cdot h_{1,R})_0 &= (A_1)_0 \oplus (A_1)_{59}, \nonumber \\
+    (h_{2,L} \cdot h_{2,R})_0 &= (C_1)_0 \oplus (C_1)_{53}.
+    \label{eq:dynamic-lsb}
+  \end{align}
+\end{enumerate}
+
+The following proposition verifies the resulting single-round boundary behavior on all three isolated arm MSBs.
+
+\begin{proposition}[Single-Round Hub Engagement of Arm MSBs in Triskelion-384]
+\label{prop:msb-activation}
+In a single round $R_r$ ($r \ge 0$) of \textbf{Triskelion-384}, each of the three single-bit arm MSB differences—$\Delta S = (2^{127},0,0)$, $(0,2^{127},0)$, and $(0,0,2^{127})$—produces a non-zero difference at a bit position strictly below $127$ in at least one multiplicand of Hub~1 and activates non-zero operand differences in both Hub~1 and Hub~2 within the same round.
+\end{proposition}
+
+\begin{proof}
+Let $q = r \bmod 3$.
+\begin{itemize}
+  \item \textbf{Arm $A$ MSB ($\Delta S = (2^{127}, 0, 0)$):} Step~1 yields $\Delta A_1 = 2^{127}$. In Hub~1, $\Delta h_{1,L} = \phi_{59}(2^{127}) = 2^{127} \oplus 2^{68}$ while $\Delta h_{1,R} = 0$. Since $h_{1,R}$ is odd, multiplying by $h_{1,R}$ flips bit~$68$ unconditionally and couples state-dependent carries across higher bit positions before rotating by $\beta_q \in \{53,61,71\}$ into $C_1$. In Hub~2, $\Delta \phi_{73}(A_1) = 2^{127} \oplus 2^{54}$ survives the $(\cdot \vee 1)$ mask because $54 > 0$, engaging Hub~2 alongside $\Delta C_1$.
+  \item \textbf{Arm $B$ MSB ($\Delta S = (0, 2^{127}, 0)$):} Step~1 yields $\Delta A_1 = 2^{127}$. In Hub~1, both operands carry active sub-MSB bits: $\Delta h_{1,L} = 2^{127} \oplus 2^{68}$ and $\Delta h_{1,R} = 2^{127} \oplus 2^{60}$ ($60 > 0$ survives $\vee 1$). Both $\Delta C_1$ and $\Delta h_{2,R} = 2^{127} \oplus 2^{54}$ subsequently enter Hub~2.
+  \item \textbf{Arm $C$ MSB ($\Delta S = (0, 0, 2^{127})$):} Step~1 yields $\Delta A_1 = \ROTL_{128}(2^{127}, \alpha_q) = 2^{\alpha_q - 1}$ with $\alpha_q - 1 \in \{22, 28, 36\} < 59$. Thus $\Delta h_{1,L} = 2^{\alpha_q - 1}$ enters Hub~1 against odd $h_{1,R}$, and $\Delta h_{2,R} = 2^{\alpha_q - 1}$ survives $\vee 1$ into Hub~2 alongside $\Delta C_1$.
+\end{itemize}
+\end{proof}
+
+Proposition~\ref{prop:msb-activation} confirms only single-round boundary engagement against isolated MSB flips; it does not rule out multi-bit differential cancellations or probabilistic trails across multiple rounds.
+
+\subsection{Constants, Prime Rotations, and Round Counts}
+\label{sec:rationale-constants}
+
+\paragraph{Symmetry-Breaking Motivations.}
+Pure ARX permutations without round constants can admit rotational~\cite{khovratovich2010}, rotational-XOR (RX)~\cite{ashur2016}, slide~\cite{biryukov1999}, or invariant-subspace~\cite{leander2011} distinguishers. Triskelion-384 introduces distinct golden-ratio constants $rc_r = (r+1)\Phi_{128} \bmod 2^{128}$ in every round, a period-3 prime rotation schedule $(\alpha_q, \beta_q, \gamma_q)$, and non-rotationally-equivariant logical right shifts $\phi_s$ specifically to disrupt trivial round-to-round and rotational symmetries. All nine rotation offsets and four fold shifts are odd primes coprime to $w = 128$, avoiding byte- and 64-bit-limb alignment, while $(53, 59 < 64 < 67, 73)$ straddle the 64-bit half-word boundary.
+
+\paragraph{Round Counts ($P_{15}, P_9$).}
+Over $\mathbb{F}_2$, modular multiplication generates carry terms whose algebraic normal form (ANF) degree grows with output bit index~\cite{klimov2003}, and the subsequent prime rotations wrap upper bits back into low-order positions for Hub~2 and the next round. The chosen round counts $b_{\mathrm{rnd}} = 9$ (three $C_3$ cycles) and $a = 15$ (five $C_3$ cycles) are provisional engineering choices rather than empirically or formally proved safety margins; concrete multi-round differential, linear, RX, and integral bounds remain open (Section~\ref{sec:challenges}).
+
+% ==============================================================================
+\section{Bounded Full-Width SMT Smoke Checks and Open Cryptanalytic Surface}
+\label{sec:smt}
+% ==============================================================================
+
+\subsection{Full-Width \texttt{QF\_BV} Modeling in Z3}
+\label{sec:smt-encoding}
+
+Unlike pure ARX primitives—where Lipmaa--Moriai equations allow compact SMT differential optimization directly over difference vectors~\cite{lipmaa2001,mouha2013}—encoding variable-by-variable modular multiplication $u \cdot v \bmod 2^w$ in quantifier-free bit-vector logic (\texttt{QF\_BV}) requires bit-blasting a $w \times w$ multiplier network ($\mathcal{O}(w^2)$ adder constraints per hub). At full widths ($w = 64$ and $w = 128$), this causes SAT/SMT solvers such as Z3~\cite{demoura2008} to saturate quickly on unconstrained differential queries.
+
+Release~\texttt{0.1.0} ships a full-width Z3 audit script (\texttt{tools/audit/triskelion\_z3\_audit.py}) that translates the exact \textbf{Triskelion-192} ($w=64$) and \textbf{Triskelion-384} ($w=128$) round functions directly into \texttt{QF\_BV} bit-vectors and executes three smoke checks:
+\begin{enumerate}
+  \item \textbf{Symbolic/Concrete Equivalence Self-Check:} Evaluates the symbolic Z3 round model on 32 full-width concrete test states across $0$--$3$ rounds and verifies bit-exact equality with the Python reference implementation.
+  \item \textbf{1-Round 2-Base Invariant-Difference Search:} Searches for a non-zero input difference $\Delta^{(0)}$ yielding identical 1-round output differences across two fixed base states under a bounded solver timeout.
+  \item \textbf{1-Round Low-Weight Output Search ($\wt \le 8$):} Searches for a single-bit input difference whose 1-round output difference has Hamming weight at most~$8$ under a bounded solver timeout.
+\end{enumerate}
+
+\subsection{Observed Smoke-Audit Results (Release \texttt{0.1.0})}
+\label{sec:smt-audit}
+
+Table~\ref{tab:smt-audit} reports the exact output observed with \texttt{z3-solver 5.5.0.0} on the evaluation host using a 15-second per-query timeout (\texttt{--profile smoke --timeout-ms 15000 --samples 32}).
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Observed Full-Width Z3 \texttt{QF\_BV} Smoke Audit Results (Release \texttt{0.1.0}, 15-Second Timeout)}
+\label{tab:smt-audit}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}L L c c L c@{}}
+\toprule
+\textbf{Primitive ($w$)} & \textbf{Smoke Query} & \textbf{Rounds} & \textbf{Verdict} & \textbf{Observation} & \textbf{Time (s)} \\
+\midrule
+Triskelion-192 ($64$) & Symbolic/concrete agreement & $0$--$3$ & \texttt{PASS} & Exact match on 32 full-width cases & $< 1$ \\
+Triskelion-192 ($64$) & 2-base invariant-difference search & $1$ & \texttt{INCONCLUSIVE} & Timeout reached (no witness found) & $15.09$ \\
+Triskelion-192 ($64$) & Output weight $\le 8$ search & $1$ & \texttt{INCONCLUSIVE} & Timeout reached (no witness found) & $15.09$ \\
+\midrule
+Triskelion-384 ($128$) & Symbolic/concrete agreement & $0$--$3$ & \texttt{PASS} & Exact match on 32 full-width cases & $< 1$ \\
+Triskelion-384 ($128$) & 2-base invariant-difference search & $1$ & \texttt{INCONCLUSIVE} & Timeout reached (no witness found) & $15.14$ \\
+Triskelion-384 ($128$) & Output weight $\le 8$ search & $1$ & \texttt{INCONCLUSIVE} & Timeout reached (no witness found) & $15.44$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Interpretation.}
+Every differential query in Table~\ref{tab:smt-audit} timed out at 15 seconds and returned \texttt{INCONCLUSIVE}. These runs verify only that the symbolic \texttt{QF\_BV} specification matches the reference code bit-for-bit and that Z3 did not discover a trivial 1-round witness within 15 seconds. They are \emph{not} \texttt{UNSAT} proofs and establish no security bound.
+
+\subsection{Status of Classical Cryptanalytic Vectors}
+\label{sec:smt-structural}
+
+To avoid overstating current assurance, Table~\ref{tab:threat-matrix} summarizes the design motivations alongside the honest cryptanalytic status of \textbf{Triskelion-384} ($P_{15}/P_9$) across standard attack families: differential~\cite{biham1991}, truncated~\cite{knudsen1995} and impossible~\cite{biham1999} differentials, linear~\cite{matsui1994}, higher-order/integral~\cite{lai1994,knudsen2002} and division property~\cite{todo2015}, rotational-XOR~\cite{khovratovich2010,ashur2016}, slide~\cite{biryukov1999}, invariant subspace~\cite{leander2011}, and algebraic attacks~\cite{courtois2002}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Cryptanalytic Evaluation Status for Triskelion-384 ($P_{15} / P_9$) in Release \texttt{0.1.0}}
+\label{tab:threat-matrix}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}l L L L@{}}
+\toprule
+\textbf{Attack Vector} & \textbf{Intended Design Mechanism} & \textbf{Verified Status} & \textbf{Required Open Work} \\
+\midrule
+Differential / Truncated & Dual odd hubs + prime rots + $\phi_s$ & \textbf{Unknown} (15s smoke timeout) & MILP/SAT bounds ($R \ge 1$) \\
+Linear Cryptanalysis & Dynamic LSB~\eqref{eq:dynamic-lsb} + chained carries & \textbf{Unknown} (untested) & Formal linear correlation bounds \\
+Integral / Division Prop. & Carry-driven mul degree + wraparound & \textbf{Unknown} (untested) & Cube sweeps \& division MILP \\
+Rotational-XOR (RX) & $rc_r = (r{+}1)\Phi_{128}$ + logical $\phi_s$ & \textbf{Unknown} (untested) & RX trail search ($R \ge 3$) \\
+Slide / Invariant Subspace & Distinct $rc_r$ + 3-cycle prime rots & \textbf{Unknown} (untested) & Automated subspace search \\
+Algebraic / T-Function & Non-triangular $\phi_s$ + $18$/$30$ muls & \textbf{Unknown} (untested) & ANF degree saturation analysis \\
+Exact AEAD Mode Proof & Key-wrapped duplex + $10^*$ + $C \oplus 1$ & \textbf{Unknown} (unproved) & Exact-mode security reduction \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==============================================================================
+\section{Planned Empirical Diffusion and Statistical Methodology}
+\label{sec:empirical}
+% ==============================================================================
+
+\textbf{Status Notice:} No empirical Strict Avalanche Criterion (SAC), MSB Hamming-weight, cube/integral, or PractRand harness is checked into release~\texttt{0.1.0}, and \emph{zero empirical statistical results are claimed in this report}. The planned falsification methodology is recorded below so future releases can execute and archive reproducible statistical campaigns cleanly separated from formal proofs:
+
+\begin{itemize}
+  \item \textbf{Full $384 \times 384$ SAC Matrix:} Measure the $147{,}456$-cell single-bit input-to-output flip matrix~\cite{webster1986} across reduced rounds $R \in \{1, \dots, 4\}$ with multiple-comparison binomial thresholds ($M \ge 2{,}000$ trials/bit).
+  \item \textbf{Boundary MSB Differential Probes:} Measure empirical output Hamming-weight distributions for isolated arm MSB flips (bits $127, 255, 383$) across $R \in \{1, \dots, 6\}$.
+  \item \textbf{Cube / Zero-Sum Integral Sweeps:} Evaluate XOR sums over $2^{16}$-point affine cubes~\cite{knudsen2002,dinur2009} in the rate word Arm~$A$ across multiple independent base states to test reduced-round degree saturation.
+  \item \textbf{Counter-Mode Statistical Screening:} Stream counter-mode reduced-round outputs $P_R(i, c_1, c_2)$ into PractRand~\cite{dotyhumphrey2014} and TestU01~\cite{lecuyer2007} to identify the empirical statistical breaking round.
+\end{itemize}
+
+Passing black-box statistical tests acts strictly as a baseline falsification filter and will never substitute for dedicated cryptanalytic bounds.
+
+% ==============================================================================
+\section{Implementation, Benchmarks, and Side-Channel Surface}
+\label{sec:impl}
+% ==============================================================================
+
+Release~\texttt{0.1.0} provides three cross-verified implementations validated against shared Known-Answer Test (KAT) vectors, inverse bijection checks, boundary-length tests, and tag-tamper tests:
+\begin{enumerate}
+  \item \textbf{C99 Library:} Header/source implementation in \path{c/include/triskelion384.h} and \path{c/src/triskelion384.c} (with sibling \path{c/include/triskelion192.h}), built via XMake.
+  \item \textbf{Python~3 Reference:} Pure-Python specification model in \path{python/reference/triskelion384.py} (and \path{python/reference/triskelion192.py}).
+  \item \textbf{Rust Crate:} Standard-library (\texttt{std}) Rust crate under \texttt{rust/} using native \texttt{u128} arithmetic (utilizing \texttt{Vec}, \texttt{std::fmt}, and \texttt{std::error::Error} in its AEAD API).
+\end{enumerate}
+
+\subsection{Memory, Serialization, and Arithmetic Implementation}
+\label{sec:impl-arch}
+
+The 384-bit state decomposes into six 64-bit limbs ($48$ bytes of live state); actual register residency is compiler-dependent rather than guaranteed by the source. The C permutation and AEAD paths perform no dynamic heap allocation and use no secret-indexed lookup tables, whereas the Rust AEAD API allocates output buffers via \texttt{Vec}. All byte-to-word conversions use explicit little-endian shift-and-OR serialization to avoid unaligned pointer casts and host endianness assumptions.
+
+In C99, each 128-bit arm is represented as a pair of 64-bit limbs \texttt{(lo, hi)}. Multiplying modulo $2^{128}$ discards the $2^{128} a_{\mathrm{hi}} b_{\mathrm{hi}}$ term:
+\begin{equation}
+  (a \cdot b) \bmod 2^{128}
+  \;=\;
+  (a_{\mathrm{lo}} \cdot b_{\mathrm{lo}})
+  \;+\;
+  2^{64}\bigl((a_{\mathrm{lo}} b_{\mathrm{hi}} + a_{\mathrm{hi}} b_{\mathrm{lo}}) \bmod 2^{64}\bigr)
+  \pmod{2^{128}}.
+  \label{eq:mul128-decomp}
+\end{equation}
+The C implementation supports two compile-time backends. The default native
+build omits \path{TRISKELION384_PORTABLE_MUL}; the portable backend is
+selected with XMake option \texttt{--portable-384-mul=y}:
+\begin{itemize}
+  \item \textbf{Native Wide-Multiply Path:} Uses \texttt{\_umul128} on MSVC x64 (or \texttt{unsigned \_\_int128} on GCC/Clang) to compute $a_{\mathrm{lo}} \cdot b_{\mathrm{lo}}$ in a single hardware widening multiply, plus two 64-bit cross-multiplies.
+  \item \textbf{Portable ISO C99 Limb Path:} Computes $a_{\mathrm{lo}} \cdot b_{\mathrm{lo}}$ via portable 32-bit half-word limb arithmetic for strict ISO~C99 portability without compiler extensions.
+\end{itemize}
+
+\subsection{Measured Software Performance (MSVC x64 Release)}
+\label{sec:impl-perf}
+
+Because Hub~2 depends sequentially on the rotated output of Hub~1, and Duplex Sponge encryption chains ciphertext block $C_i$ into the permutation for block $i+1$, single-stream throughput is governed by loop-carried critical-path latency. Using published x86-64 latencies~\cite{fog2024}, an analytical DAG estimate predicts roughly $29$--$36$ cycles/round ($17$--$22$ cpb for $P_9$-per-16B AEAD) on the native wide-multiply path and $41$--$50$ cycles/round ($24$--$32$ cpb) on the portable 32-bit limb path.
+
+Table~\ref{tab:perf} reports the local repeated release measurements from the checked-in C benchmark (\texttt{triskelion384\_bench}, encrypting 4096-byte AEAD messages and evaluating raw $P_{15}$ permutations) compiled with MSVC~19.44.35228 under explicit release optimization flags (\texttt{/O2 /Ob2 /Oi /DNDEBUG}) on an Intel Core i7-13620H (Windows~11 Home~10.0.26300 x64, 2400~MHz base clock metadata). Disassembly of the compiled release binary confirmed \texttt{mul}/\texttt{imul} emission on the native path and zero helper calls to \texttt{u128\_*} inside the \texttt{triskelion384\_fwd} round loop.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Measured Single-Core Software Performance for Triskelion-384 (Intel Core i7-13620H, MSVC 19.44.35228, \texttt{/O2 /Ob2 /Oi /DNDEBUG}, Repeated RDTSC Runs)}
+\label{tab:perf}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}L L c c@{}}
+\toprule
+\textbf{Operation} & \textbf{C99 Multiply Backend} & \textbf{Throughput (MiB/s)} & \textbf{RDTSC Cycles/Byte (cpb)} \\
+\midrule
+Raw $P_{15}$ Permutation (48B state) & Native \texttt{\_umul128} & $277.4$--$280.0$ & $10.0$--$10.1$ \\
+Raw $P_{15}$ Permutation (48B state) & Portable 32-bit limbs & $210.5$--$213.4$ & $13.1$--$13.2$ \\
+\midrule
+Triskelion-384 AEAD encrypt (4096B) & Native \texttt{\_umul128} & $138.4$--$143.3$ & $19.4$--$20.1$ \\
+Triskelion-384 AEAD encrypt (4096B) & Portable 32-bit limbs & $108.8$--$110.6$ & $25.2$--$25.6$ \\
+Triskelion-384 AEAD decrypt (4096B) & Native \texttt{\_umul128} & $68.9$--$71.6$ & $38.9$--$40.4$ \\
+Triskelion-384 AEAD decrypt (4096B) & Portable 32-bit limbs & $53.7$--$55.3$ & $50.3$--$51.8$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Timing Methodology and Comparison Scope.}
+Two measurement caveats apply to Table~\ref{tab:perf}:
+\begin{enumerate}
+  \item \textbf{Invariant TSC vs.\ Core Frequency:} On modern x86-64 processors, \texttt{RDTSC} increments at a fixed nominal reference rate rather than instantaneous turbo core frequency, so the reported cpb figures reflect invariant-TSC cycles per byte on this machine rather than frequency-pinned hardware performance-counter (\texttt{APERF}) core cycles.
+  \item \textbf{No Cross-Cipher Table Yet:} On this MSVC x64 host, native \texttt{\_umul128} improves raw $P_{15}$ throughput by roughly $30\%$ and 4096-byte AEAD encryption throughput by roughly $29\%$--$30\%$ over portable 32-bit limbs (note also that an earlier unoptimized XMake configuration omitting \texttt{/O2} ran $\approx 58\times$ slower, underscoring the sensitivity of 128-bit struct helpers to inlining). Direct comparisons against AES-256-GCM, ChaCha20-Poly1305, or Ascon-AEAD128 are intentionally omitted until all algorithms are benchmarked inside one common harness on identical CPUs, compilers, flags, and payload sizes.
+\end{enumerate}
+
+\subsection{Side-Channel Surface and Implementation Caveats}
+\label{sec:impl-sidechannel}
+
+\paragraph{Tag Comparison vs.\ Full Constant-Time Execution.}
+The C decryption routine compares the 32-byte authentication tag using a fixed-iteration XOR-accumulate loop to avoid early-exit byte-comparison leaks~\cite{kocher1996}, and the Python reference uses \texttt{hmac.compare\_digest}. Beyond that tag-comparison loop, this report makes \emph{no} blanket constant-time claim: avoiding secret-indexed lookup tables reduces the table-driven cache-timing surface, but neither C source nor compiler-generated assembly has been formally verified for constant-time execution across compilers and architectures.
+
+\paragraph{Secret Zeroization Limits.}
+In C, decryption zeroes the caller's plaintext buffer upon authentication failure, but neither the C library nor the Python and Rust implementations currently promise compiler-resistant zeroization of internal secret state, stack spills, keys, or expected tags.
+
+\paragraph{Variable-Time Integer Multipliers.}
+ARX-M primitives rely on hardware integer multiplication executing in data-independent time. While modern x86-64, AArch64, and ARM Cortex-M4/M7 cores implement pipelined fixed-latency multipliers~\cite{fog2024}, older or area-constrained microcontrollers—such as ARM Cortex-M3 (\texttt{UMULL}/\texttt{UMLAL} early termination~\cite{arm2010}) and iterative-multiplier RISC-V/AVR/MSP430 cores~\cite{pornin2018}—exhibit operand-dependent multiplication timing. Physical power (DPA/CPA) and fault resistance are likewise outside the scope of this unmasked reference release.
+
+% ==============================================================================
+\section{Open Cryptanalysis Challenges and Future Work}
+\label{sec:challenges}
+% ==============================================================================
+
+Because confidence in a symmetric design comes only from sustained independent scrutiny, Table~\ref{tab:challenges} lists concrete open problems on \textbf{Triskelion-384} and proposed scaled models.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Open Cryptanalysis and Engineering Targets Beyond Release \texttt{0.1.0}}
+\label{tab:challenges}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}l L L L@{}}
+\toprule
+\textbf{ID} & \textbf{Target} & \textbf{Objective} & \textbf{Scope / Metric} \\
+\midrule
+\textbf{C1} & $P_R$ ($R \in \{2, \dots, 6\}$) & Practical or theoretical permutation distinguisher & $< 2^{256}$ (or practical $< 2^{40}$) \\
+\textbf{C2} & Proposed scaled model ($w=16$) & Exact MILP/SAT differential \& linear bounds~\cite{sun2014} & Optimal $\max\mathrm{DP}, \mathrm{LP}$ ($R \ge 3$) \\
+\textbf{C3} & $P_R$ ($R \in \{3, 4, 5\}$) & Bit-based division-property integral trail~\cite{todo2015,xiang2016} & Zero-sum cube $< 2^{128}$ \\
+\textbf{C4} & $P_R$ ($R \in \{3, 4, 5\}$) & Rotational-XOR (RX) trail search~\cite{ashur2016} & Probability $> 2^{-256}$ \\
+\textbf{C5} & Triskelion-384 AEAD & Exact-mode security reduction \& reduced-round attacks & Reduced $(a, b_{\mathrm{rnd}}) < (15, 9)$ \\
+\textbf{C6} & Engineering & Common-harness benchmarks, SAC/PractRand, zeroization & Reproducible CI-checked harnesses \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Developing tight MILP/SAT relaxations for odd-masked modular multiplication $h_L \cdot (h_R \vee 1) \bmod 2^w$ (Challenge~\textbf{C2}) is the primary theoretical prerequisite for establishing formal full-round characteristic bounds on $P_9$ and $P_{15}$. Separately, future engineering work includes checked-in SAC, integral, and PractRand harnesses (Section~\ref{sec:empirical}), verified secret-zeroization routines, cross-compiler GCC/Clang/MSVC common-harness comparisons, and exploratory FPGA DSP-slice pipelining.
+
+% ==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ==============================================================================
+
+This report has presented the design specification and implementation for \textbf{Triskelion-384} (release~\texttt{0.1.0}, protocol format~\texttt{1}), a 384-bit table-free $C_3$-symmetric ARX-M permutation ($P_{15}, P_9$) and keyed Duplex Sponge AEAD with a 128-bit rate, 256-bit capacity, 256-bit key, and 256-bit tag. Release~\texttt{0.1.0} delivers cross-verified C99, Python~3, and Rust implementations, constructive proof of round bijectivity, fixed KAT vectors, boundary and tamper tests, bounded full-width Z3 \texttt{QF\_BV} smoke checks, and optimized MSVC x64 throughput measurements ($277.4$--$280.0\;\text{MiB/s}$ raw $P_{15}$; $138.4$--$143.3\;\text{MiB/s}$ AEAD). Full-round cryptanalytic bounds, empirical diffusion/statistical campaigns, exact-mode proofs, and hardened side-channel implementations remain open work; all code and verification scripts are published openly to invite independent review.
+
+% ==============================================================================
+\appendix
+\section{Known-Answer Test (KAT) Vectors (Protocol Format 1)}
+\label{app:kat}
+% ==============================================================================
+
+All byte strings below are formatted in lower-case hexadecimal in transmission (little-endian arm) order and are verified across C99, Python~3, and Rust in release~\texttt{0.1.0}.
+
+\paragraph{Vector A.1: Raw $P_{15}$ Permutation on All-Zero Input State.}
+\begin{verbatim}
+In  (48B): 00000000000000000000000000000000
+           00000000000000000000000000000000
+           00000000000000000000000000000000
+Out (48B): b85dc5d11260245f60bb9e9b5776752b
+           161b7e8342e5de9d71c44388b4a1390a
+           f470f063cd9d39222c5d4d9d0235c323
+\end{verbatim}
+
+\paragraph{Vector A.2: Triskelion-384 Duplex Sponge AEAD (21-Byte AD, 46-Byte Plaintext).}
+\begin{verbatim}
+Key   (32B): 000102030405060708090a0b0c0d0e0f
+             101112131415161718191a1b1c1d1e1f
+Nonce (16B): 0f0e0d0c0b0a09080706050403020100
+AD    (21B): "header:triskelion-384"
+             6865616465723a747269736b656c696f6e2d333834
+PT    (46B): "Triskelion-384 Duplex Sponge AEAD test vector!"
+             547269736b656c696f6e2d333834204475706c65782053706f6e676520414541
+             44207465737420766563746f7221
+CT    (46B): c8fc86a82af2605c6b8e6684a94ef87d
+             fb3f79fca99b6143038c240bfb2f115b
+             f128046fdead1ba25932018f1551
+Tag   (32B): 0e905f29567ec2e1d23b72c54ddd53f8
+             798a0be7b6feb920dfade2a04fe46f23
+\end{verbatim}
+
+% ==============================================================================
+\section{Explicit Inverse Round Function $R_r^{-1}$}
+\label{app:inverse}
+% ==============================================================================
+
+Given round output state $S^{(r+1)} = (A', B', C') \in R_{128}^3$, round index $r \in \{N-1, \dots, 0\}$, phase $q = r \bmod 3$, and $rc_r = (r + 1)\Phi_{128} \bmod 2^{128}$, the exact inverse round $R_r^{-1}$ recovers $S^{(r)} = (A, B, C)$ via:
+\begin{align}
+  \text{\textbf{Undo Step 4:}} \quad
+  (A_2, B_1, C_1) &= (C',\; A',\; B'), \nonumber \\
+  A_1 &= A_2 \oplus B_1 \oplus C_1,
+  \label{eq:inv-step4} \\[4pt]
+  \text{\textbf{Undo Step 3:}} \quad
+  h_{2,L} &= \phi_{53}(C_1), \qquad h_{2,R} = \phi_{73}(A_1) \vee 1, \nonumber \\
+  B &= \bigl(\ROTR_{128}(B_1, \gamma_q) - h_{2,L} \cdot h_{2,R}\bigr) \bmod 2^{128},
+  \label{eq:inv-step3} \\[4pt]
+  \text{\textbf{Undo Step 2:}} \quad
+  h_{1,L} &= \phi_{59}(A_1), \qquad h_{1,R} = \phi_{67}(B) \vee 1, \nonumber \\
+  C &= \bigl(\ROTR_{128}(C_1, \beta_q) - h_{1,L} \cdot h_{1,R}\bigr) \bmod 2^{128},
+  \label{eq:inv-step2} \\[4pt]
+  \text{\textbf{Undo Step 1:}} \quad
+  A_0 &= A_1 \oplus \ROTL_{128}(C, \alpha_q), \nonumber \\
+  A &= (A_0 - B - rc_r) \bmod 2^{128}.
+  \label{eq:inv-step1}
+\end{align}
+
+% ==============================================================================
+\section{Reproducibility Manifest}
+\label{app:repro}
+% ==============================================================================
+
+\begin{itemize}
+  \item \textbf{Repository \& Release:} \url{https://github.com/Hexaven/Triskelion} (tag \texttt{v0.1.0}, protocol format~\texttt{1}).
+  \item \textbf{Code Licensing:} MIT (\path{LICENSE-MIT}) or Apache-2.0 (\path{LICENSE-APACHE}), at the user's option.
+  \item \textbf{Paper Licensing:} Text and figures in \path{paper/} are licensed under CC-BY-4.0.
+  \item \textbf{Visualizer:} Source located at \path{visualizer/index.html}.
+  \item \textbf{Evaluation Environment:} Windows~11 Home 10.0.26300 x64, Intel Core i7-13620H (2400~MHz base metadata), MSVC~19.44.35228 (\texttt{/O2 /Ob2 /Oi /DNDEBUG}), Python~3.12.10, \texttt{z3-solver}~5.5.0.0.
+\end{itemize}
+
+\paragraph{Exact Verification Commands.}
+\begin{verbatim}
+# 1. Native _umul128 release build, tests, and benchmarks
+xmake config -c -m release -y
+xmake
+xmake test
+xmake run triskelion384_bench
+xmake run triskelion384_bench --aead
+
+# 2. Portable C99 32-bit-limb comparison build
+xmake config -c -m release --portable-384-mul=y -y
+xmake
+xmake test
+xmake run triskelion384_bench
+xmake run triskelion384_bench --aead
+
+# 3. Python and Rust cross-implementation test suites
+python -m unittest discover -s tests/python -v
+cargo test --manifest-path rust/Cargo.toml
+
+# 4. Bounded full-width Z3 QF_BV smoke audit
+python tools/audit/triskelion_z3_audit.py \
+  --primitive all --profile smoke --timeout-ms 15000 --samples 32
+\end{verbatim}
+
+\bibliographystyle{alpha}
+\bibliography{references}
+
+\end{document}

@@ -27,6 +27,19 @@ git tag -a v0.1.0 -m "Triskelion 0.1.0"
 git push origin v0.1.0
 ```
 
+For a signed release tag, configure a GPG signing key or Git's SSH signing
+format, then replace the annotated-tag command with:
+
+```sh
+git tag -s v0.1.0 -m "Triskelion 0.1.0"
+git verify-tag v0.1.0
+git push origin v0.1.0
+```
+
+GitHub can display a **Verified** badge when the public signing key is
+associated with the author's GitHub account. Signing is recommended but does
+not itself provide cryptographic review or provenance for generated artifacts.
+
 Create the GitHub release from that tag and include:
 
 - a concise summary;

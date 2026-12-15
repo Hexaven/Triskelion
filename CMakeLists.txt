@@ -7,6 +7,7 @@ include(CMakePackageConfigHelpers)
 
 option(TRISKELION_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(TRISKELION384_PORTABLE_MUL "Force portable C99 64x64-to-128 multiply" OFF)
+option(TRISKELION_BUILD_OPENSSL_BENCH "Build OpenSSL AES-GCM/ChaCha20 benchmark" OFF)
 
 if(MSVC)
     add_compile_options(
@@ -55,6 +56,13 @@ set_target_properties(triskelion192_cli PROPERTIES
     C_STANDARD_REQUIRED ON
 )
 
+add_executable(triskelion192_bench c/tools/triskelion192_bench.c)
+target_link_libraries(triskelion192_bench PRIVATE triskelion192)
+set_target_properties(triskelion192_bench PROPERTIES
+    C_EXTENSIONS OFF
+    C_STANDARD_REQUIRED ON
+)
+
 add_executable(triskelion384_bench c/tools/triskelion384_bench.c)
 target_link_libraries(triskelion384_bench PRIVATE triskelion384)
 set_target_properties(triskelion384_bench PROPERTIES
@@ -65,27 +73,67 @@ if(TRISKELION384_PORTABLE_MUL)
     target_compile_definitions(triskelion384_bench PRIVATE TRISKELION384_PORTABLE_MUL)
 endif()
 
+add_executable(triskelion_multistream_bench c/tools/multistream_bench.c)
+target_link_libraries(triskelion_multistream_bench PRIVATE
+    triskelion192
+    triskelion384
+)
+set_target_properties(triskelion_multistream_bench PROPERTIES
+    C_EXTENSIONS OFF
+    C_STANDARD_REQUIRED ON
+)
+
+if(TRISKELION_BUILD_OPENSSL_BENCH)
+    find_package(OpenSSL REQUIRED)
+    add_executable(openssl_bench c/tools/openssl_bench.c)
+    target_link_libraries(openssl_bench PRIVATE OpenSSL::Crypto)
+    set_target_properties(openssl_bench PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD_REQUIRED ON
+    )
+endif()
+
 if(MSVC)
     target_compile_options(triskelion192 PRIVATE /W4)
     target_compile_options(triskelion384 PRIVATE /W4)
     target_compile_options(triskelion192_cli PRIVATE /W4)
+    target_compile_options(triskelion192_bench PRIVATE /W4)
     target_compile_options(triskelion384_bench PRIVATE /W4)
+    target_compile_options(triskelion_multistream_bench PRIVATE /W4)
+    if(TRISKELION_BUILD_OPENSSL_BENCH)
+        target_compile_options(openssl_bench PRIVATE /W4)
+    endif()
     if(TRISKELION_WARNINGS_AS_ERRORS)
         target_compile_options(triskelion192 PRIVATE /WX)
         target_compile_options(triskelion384 PRIVATE /WX)
         target_compile_options(triskelion192_cli PRIVATE /WX)
+        target_compile_options(triskelion192_bench PRIVATE /WX)
         target_compile_options(triskelion384_bench PRIVATE /WX)
+        target_compile_options(triskelion_multistream_bench PRIVATE /WX)
+        if(TRISKELION_BUILD_OPENSSL_BENCH)
+            target_compile_options(openssl_bench PRIVATE /WX)
+        endif()
     endif()
 else()
     target_compile_options(triskelion192 PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(triskelion384 PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(triskelion192_cli PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    target_compile_options(triskelion192_bench PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
     target_compile_options(triskelion384_bench PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    target_compile_options(triskelion_multistream_bench PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    if(TRISKELION_BUILD_OPENSSL_BENCH)
+        target_compile_options(openssl_bench PRIVATE -Wall -Wextra -Wpedantic -Wconversion)
+    endif()
     if(TRISKELION_WARNINGS_AS_ERRORS)
         target_compile_options(triskelion192 PRIVATE -Werror)
         target_compile_options(triskelion384 PRIVATE -Werror)
         target_compile_options(triskelion192_cli PRIVATE -Werror)
+        target_compile_options(triskelion192_bench PRIVATE -Werror)
         target_compile_options(triskelion384_bench PRIVATE -Werror)
+        target_compile_options(triskelion_multistream_bench PRIVATE -Werror)
+        if(TRISKELION_BUILD_OPENSSL_BENCH)
+            target_compile_options(openssl_bench PRIVATE -Werror)
+        endif()
     endif()
 endif()
 
@@ -133,7 +181,7 @@ if(BUILD_TESTING)
     add_test(NAME triskelion384_tests COMMAND triskelion384_tests)
 endif()
 
-install(TARGETS triskelion192 triskelion384 triskelion192_cli triskelion384_bench
+install(TARGETS triskelion192 triskelion384 triskelion192_cli triskelion192_bench triskelion384_bench triskelion_multistream_bench
     EXPORT triskelionTargets
     ARCHIVE DESTINATION lib
     RUNTIME DESTINATION bin

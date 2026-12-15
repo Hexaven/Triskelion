@@ -69,9 +69,24 @@ coverage.xml
 *.cover
 coverage.json
 /triskelion192-stream.bin
+/bench*.csv
+/benchmark-environment.txt
 
-# Private paper draft
-/paper/
+# Paper source and license are public; generated and review artifacts stay local
+/paper/*
+!/paper/
+!/paper/triskelion384.tex
+!/paper/references.bib
+!/paper/LICENSE
+/paper/*.pdf
+/paper/*.aux
+/paper/*.bbl
+/paper/*.blg
+/paper/*.log
+/paper/*.out
+/paper/*.fls
+/paper/*.fdb_latexmk
+/paper/*.synctex.gz
 
 # Editors and operating systems
 /.vscode/
