@@ -2,9 +2,10 @@
 
 <div align="center">
 
-[![Triskelion 3D visualizer](assets/triskelion-readme.webp)](assets/triskelion-loop.gif)
+[![Triskelion 3D visualizer](assets/triskelion-readme.webp)](https://hexaven.github.io/Triskelion/visualizer/)
 
-[Open the visualizer source](visualizer/index.html) ·
+[Open the live visualizer](https://hexaven.github.io/Triskelion/visualizer/) ·
+[View the project website](https://hexaven.github.io/Triskelion/) ·
 [View the full animation](assets/triskelion-loop.gif) ·
 [Architecture diagram](#architecture-overview)
 
