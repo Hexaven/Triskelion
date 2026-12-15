@@ -14,9 +14,7 @@ authors:
     orcid: "https://orcid.org/0009-0003-1101-4221"
 repository-code: "https://github.com/Hexaven/Triskelion"
 url: "https://github.com/Hexaven/Triskelion"
-license:
-  - MIT
-  - Apache-2.0
+license: "MIT OR Apache-2.0"
 keywords:
   - cryptography
   - authenticated encryption
