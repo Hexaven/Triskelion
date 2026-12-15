@@ -50,7 +50,7 @@ Copyright \textcopyright{} 2026 Sean Mullins. Paper text and figures are license
 \end{center}
 
 \begin{abstract}
-This report presents the design specification and reference implementation for \textbf{Triskelion-384} (repository release \texttt{0.1.0}, protocol format~\texttt{1}), an experimental 384-bit bijective permutation and keyed Duplex Sponge Authenticated Encryption with Associated Data (AEAD) scheme parameterized with a 256-bit key, 128-bit nonce, 256-bit authentication tag, 128-bit rate, and 256-bit hidden capacity. Structurally inspired by the three-branch cyclic coupling of $C_3$-symmetric Lorenz covers, the round function operates strictly in exact discrete arithmetic over $(\Z/2^{128}\Z)^3$ without lookup tables, combining modular addition, bitwise XOR, right-shift non-triangular folds, asymmetrically odd-masked modular multiplication, and prime cyclic rotations.
+This report presents the design specification and reference implementation for \textbf{Triskelion-384} (repository release \texttt{0.1.1}, protocol format~\texttt{1}), an experimental 384-bit bijective permutation and keyed Duplex Sponge Authenticated Encryption with Associated Data (AEAD) scheme parameterized with a 256-bit key, 128-bit nonce, 256-bit authentication tag, 128-bit rate, and 256-bit hidden capacity. Structurally inspired by the three-branch cyclic coupling of $C_3$-symmetric Lorenz covers, the round function operates strictly in exact discrete arithmetic over $(\Z/2^{128}\Z)^3$ without lookup tables, combining modular addition, bitwise XOR, right-shift non-triangular folds, asymmetrically odd-masked modular multiplication, and prime cyclic rotations.
 
 The motivating three-branch geometry is explicitly separated from the discrete algebraic construction, with no security claims derived from continuous chaos or topology. This report specifies the protocol-1 permutation and AEAD algorithms alongside the 192-bit sibling (\textbf{Triskelion-192}), proves unconditional round bijectivity, documents arithmetic design motivations, publishes bit-exact Known-Answer Test (KAT) vectors verified across C99, Python~3, and Rust implementations, reports bounded full-width Z3 \texttt{QF\_BV} smoke-check observations, and records optimized MSVC x64 software throughput measurements ($277.4$--$280.0\;\text{MiB/s}$ raw $P_{15}$ and $138.4$--$143.3\;\text{MiB/s}$ 4096-byte AEAD using native \texttt{\_umul128}). Full-round differential, linear, integral, algebraic, side-channel, and exact-mode AEAD security proofs remain open work. \emph{Triskelion-384 is an unaudited experimental design and must not be used to protect sensitive production data.}
 \end{abstract}
@@ -118,7 +118,7 @@ No security or verification is claimed in the following regimes:
 \subsection{Contributions and Organization}
 \label{sec:intro-contrib}
 
-This report documents the \texttt{0.1.0} release artifacts (protocol format~\texttt{1}) in four parts:
+This report documents the \texttt{0.1.1} release artifacts (protocol format~\texttt{1}) in four parts:
 \begin{enumerate}
   \item \textbf{Exact Specification and Bijectivity Proof:} Complete bit-level specification of \textbf{Triskelion-384} ($P_{15}, P_9$, Duplex Sponge AEAD) and its 192-bit sibling \textbf{Triskelion-192}, together with a constructive proof of unconditional permutation bijectivity (Section~\ref{sec:spec} and Appendix~\ref{app:inverse}).
   \item \textbf{Algebraic Design Rationale:} Analysis of the ring-theoretic properties (right-shift non-triangular folds, asymmetric odd-factor masking, and single-round MSB carry activation) that motivate the round structure without overstating them as full-round attack bounds (Sections~\ref{sec:prelim} and~\ref{sec:rationale}).
@@ -467,14 +467,14 @@ unauthenticated plaintext into the caller's output buffer.
 \end{algorithm}
 
 % ------------------------------------------------------------------------------
-\subsection{Shipped Family Parameterization (Release \texttt{0.1.0})}
+\subsection{Shipped Family Parameterization (Release \texttt{0.1.1})}
 \label{sec:spec-family}
 
-Release~\texttt{0.1.0} ships two concrete word widths sharing the four-step round topology~\eqref{eq:step1}--\eqref{eq:step4}: the primary 128-bit-word \textbf{Triskelion-384} and its 64-bit-word sibling \textbf{Triskelion-192}. Table~\ref{tab:family} summarizes both shipped primitives. Note that \textbf{Triskelion-192} absorbs its 128-bit nonce $(N_0, N_1)$ across two 64-bit initialization calls ($P_{12}(\mathrm{IV}_{192} \oplus N_0, K_0, K_1)$ followed by $P_{12}(A \oplus N_1, B, C)$) using $\mathrm{IV}_{192} = \texttt{0x545249534B313932}$ (\texttt{"TRISK192"}), $\Phi_{64} = \texttt{0x9E3779B97F4A7C15}$, shifts $(29, 33, 27, 37)$, and rotations $((13,29,43),(17,37,53),(19,41,59))$. A scaled 48-bit toy variant is discussed solely as future cryptanalytic work (Section~\ref{sec:challenges}) and is not part of release~\texttt{0.1.0}.
+Release~\texttt{0.1.1} ships two concrete word widths sharing the four-step round topology~\eqref{eq:step1}--\eqref{eq:step4}: the primary 128-bit-word \textbf{Triskelion-384} and its 64-bit-word sibling \textbf{Triskelion-192}. Table~\ref{tab:family} summarizes both shipped primitives. Note that \textbf{Triskelion-192} absorbs its 128-bit nonce $(N_0, N_1)$ across two 64-bit initialization calls ($P_{12}(\mathrm{IV}_{192} \oplus N_0, K_0, K_1)$ followed by $P_{12}(A \oplus N_1, B, C)$) using $\mathrm{IV}_{192} = \texttt{0x545249534B313932}$ (\texttt{"TRISK192"}), $\Phi_{64} = \texttt{0x9E3779B97F4A7C15}$, shifts $(29, 33, 27, 37)$, and rotations $((13,29,43),(17,37,53),(19,41,59))$. A scaled 48-bit toy variant is discussed solely as future cryptanalytic work (Section~\ref{sec:challenges}) and is not part of release~\texttt{0.1.1}.
 
 \begin{table}[h]
 \centering
-\caption{Shipped Parameterization of the Triskelion Family (Release \texttt{0.1.0}, Protocol Format~\texttt{1})}
+\caption{Shipped Parameterization of the Triskelion Family (Release \texttt{0.1.1}, Protocol Format~\texttt{1})}
 \label{tab:family}
 \renewcommand{\arraystretch}{1.15}
 \begin{tabular}{@{}lcc@{}}
@@ -554,14 +554,14 @@ Over $\mathbb{F}_2$, modular multiplication generates carry terms whose algebrai
 
 Unlike pure ARX primitives—where Lipmaa--Moriai equations allow compact SMT differential optimization directly over difference vectors~\cite{lipmaa2001,mouha2013}—encoding variable-by-variable modular multiplication $u \cdot v \bmod 2^w$ in quantifier-free bit-vector logic (\texttt{QF\_BV}) requires bit-blasting a $w \times w$ multiplier network ($\mathcal{O}(w^2)$ adder constraints per hub). At full widths ($w = 64$ and $w = 128$), this causes SAT/SMT solvers such as Z3~\cite{demoura2008} to saturate quickly on unconstrained differential queries.
 
-Release~\texttt{0.1.0} ships a full-width Z3 audit script (\texttt{tools/audit/triskelion\_z3\_audit.py}) that translates the exact \textbf{Triskelion-192} ($w=64$) and \textbf{Triskelion-384} ($w=128$) round functions directly into \texttt{QF\_BV} bit-vectors and executes three smoke checks:
+Release~\texttt{0.1.1} ships a full-width Z3 audit script (\texttt{tools/audit/triskelion\_z3\_audit.py}) that translates the exact \textbf{Triskelion-192} ($w=64$) and \textbf{Triskelion-384} ($w=128$) round functions directly into \texttt{QF\_BV} bit-vectors and executes three smoke checks:
 \begin{enumerate}
   \item \textbf{Symbolic/Concrete Equivalence Self-Check:} Evaluates the symbolic Z3 round model on 32 full-width concrete test states across $0$--$3$ rounds and verifies bit-exact equality with the Python reference implementation.
   \item \textbf{1-Round 2-Base Invariant-Difference Search:} Searches for a non-zero input difference $\Delta^{(0)}$ yielding identical 1-round output differences across two fixed base states under a bounded solver timeout.
   \item \textbf{1-Round Low-Weight Output Search ($\wt \le 8$):} Searches for a single-bit input difference whose 1-round output difference has Hamming weight at most~$8$ under a bounded solver timeout.
 \end{enumerate}
 
-\subsection{Observed Smoke-Audit Results (Release \texttt{0.1.0})}
+\subsection{Observed Smoke-Audit Results (Release \texttt{0.1.1})}
 \label{sec:smt-audit}
 
 Table~\ref{tab:smt-audit} reports the exact output observed with \texttt{z3-solver 5.5.0.0} on the evaluation host using a 15-second per-query timeout (\texttt{--profile smoke --timeout-ms 15000 --samples 32}).
@@ -569,7 +569,7 @@ Table~\ref{tab:smt-audit} reports the exact output observed with \texttt{z3-solv
 \begin{table}[htbp]
 \centering
 \small
-\caption{Observed Full-Width Z3 \texttt{QF\_BV} Smoke Audit Results (Release \texttt{0.1.0}, 15-Second Timeout)}
+\caption{Observed Full-Width Z3 \texttt{QF\_BV} Smoke Audit Results (Release \texttt{0.1.1}, 15-Second Timeout)}
 \label{tab:smt-audit}
 \renewcommand{\arraystretch}{1.15}
 \begin{tabularx}{\textwidth}{@{}L L c c L c@{}}
@@ -598,7 +598,7 @@ To avoid overstating current assurance, Table~\ref{tab:threat-matrix} summarizes
 \begin{table}[htbp]
 \centering
 \small
-\caption{Cryptanalytic Evaluation Status for Triskelion-384 ($P_{15} / P_9$) in Release \texttt{0.1.0}}
+\caption{Cryptanalytic Evaluation Status for Triskelion-384 ($P_{15} / P_9$) in Release \texttt{0.1.1}}
 \label{tab:threat-matrix}
 \renewcommand{\arraystretch}{1.15}
 \begin{tabularx}{\textwidth}{@{}l L L L@{}}
@@ -621,7 +621,7 @@ Exact AEAD Mode Proof & Key-wrapped duplex + $10^*$ + $C \oplus 1$ & \textbf{Unk
 \label{sec:empirical}
 % ==============================================================================
 
-\textbf{Status Notice:} No empirical Strict Avalanche Criterion (SAC), MSB Hamming-weight, cube/integral, or PractRand harness is checked into release~\texttt{0.1.0}, and \emph{zero empirical statistical results are claimed in this report}. The planned falsification methodology is recorded below so future releases can execute and archive reproducible statistical campaigns cleanly separated from formal proofs:
+\textbf{Status Notice:} No empirical Strict Avalanche Criterion (SAC), MSB Hamming-weight, cube/integral, or PractRand harness is checked into release~\texttt{0.1.1}, and \emph{zero empirical statistical results are claimed in this report}. The planned falsification methodology is recorded below so future releases can execute and archive reproducible statistical campaigns cleanly separated from formal proofs:
 
 \begin{itemize}
   \item \textbf{Full $384 \times 384$ SAC Matrix:} Measure the $147{,}456$-cell single-bit input-to-output flip matrix~\cite{webster1986} across reduced rounds $R \in \{1, \dots, 4\}$ with multiple-comparison binomial thresholds ($M \ge 2{,}000$ trials/bit).
@@ -637,7 +637,7 @@ Passing black-box statistical tests acts strictly as a baseline falsification fi
 \label{sec:impl}
 % ==============================================================================
 
-Release~\texttt{0.1.0} provides three cross-verified implementations validated against shared Known-Answer Test (KAT) vectors, inverse bijection checks, boundary-length tests, and tag-tamper tests:
+Release~\texttt{0.1.1} provides three cross-verified implementations validated against shared Known-Answer Test (KAT) vectors, inverse bijection checks, boundary-length tests, and tag-tamper tests:
 \begin{enumerate}
   \item \textbf{C99 Library:} Header/source implementation in \path{c/include/triskelion384.h} and \path{c/src/triskelion384.c} (with sibling \path{c/include/triskelion192.h}), built via XMake.
   \item \textbf{Python~3 Reference:} Pure-Python specification model in \path{python/reference/triskelion384.py} (and \path{python/reference/triskelion192.py}).
@@ -724,7 +724,7 @@ Because confidence in a symmetric design comes only from sustained independent s
 \begin{table}[htbp]
 \centering
 \small
-\caption{Open Cryptanalysis and Engineering Targets Beyond Release \texttt{0.1.0}}
+\caption{Open Cryptanalysis and Engineering Targets Beyond Release \texttt{0.1.1}}
 \label{tab:challenges}
 \renewcommand{\arraystretch}{1.15}
 \begin{tabularx}{\textwidth}{@{}l L L L@{}}
@@ -748,7 +748,7 @@ Developing tight MILP/SAT relaxations for odd-masked modular multiplication $h_L
 \label{sec:conclusion}
 % ==============================================================================
 
-This report has presented the design specification and implementation for \textbf{Triskelion-384} (release~\texttt{0.1.0}, protocol format~\texttt{1}), a 384-bit table-free $C_3$-symmetric ARX-M permutation ($P_{15}, P_9$) and keyed Duplex Sponge AEAD with a 128-bit rate, 256-bit capacity, 256-bit key, and 256-bit tag. Release~\texttt{0.1.0} delivers cross-verified C99, Python~3, and Rust implementations, constructive proof of round bijectivity, fixed KAT vectors, boundary and tamper tests, bounded full-width Z3 \texttt{QF\_BV} smoke checks, and optimized MSVC x64 throughput measurements ($277.4$--$280.0\;\text{MiB/s}$ raw $P_{15}$; $138.4$--$143.3\;\text{MiB/s}$ AEAD). Full-round cryptanalytic bounds, empirical diffusion/statistical campaigns, exact-mode proofs, and hardened side-channel implementations remain open work; all code and verification scripts are published openly to invite independent review.
+This report has presented the design specification and implementation for \textbf{Triskelion-384} (release~\texttt{0.1.1}, protocol format~\texttt{1}), a 384-bit table-free $C_3$-symmetric ARX-M permutation ($P_{15}, P_9$) and keyed Duplex Sponge AEAD with a 128-bit rate, 256-bit capacity, 256-bit key, and 256-bit tag. Release~\texttt{0.1.1} delivers cross-verified C99, Python~3, and Rust implementations, constructive proof of round bijectivity, fixed KAT vectors, boundary and tamper tests, bounded full-width Z3 \texttt{QF\_BV} smoke checks, and optimized MSVC x64 throughput measurements ($277.4$--$280.0\;\text{MiB/s}$ raw $P_{15}$; $138.4$--$143.3\;\text{MiB/s}$ AEAD). Full-round cryptanalytic bounds, empirical diffusion/statistical campaigns, exact-mode proofs, and hardened side-channel implementations remain open work; all code and verification scripts are published openly to invite independent review.
 
 % ==============================================================================
 \appendix
@@ -756,7 +756,7 @@ This report has presented the design specification and implementation for \textb
 \label{app:kat}
 % ==============================================================================
 
-All byte strings below are formatted in lower-case hexadecimal in transmission (little-endian arm) order and are verified across C99, Python~3, and Rust in release~\texttt{0.1.0}.
+All byte strings below are formatted in lower-case hexadecimal in transmission (little-endian arm) order and are verified across C99, Python~3, and Rust in release~\texttt{0.1.1}.
 
 \paragraph{Vector A.1: Raw $P_{15}$ Permutation on All-Zero Input State.}
 \begin{verbatim}
@@ -816,7 +816,7 @@ Given round output state $S^{(r+1)} = (A', B', C') \in R_{128}^3$, round index $
 % ==============================================================================
 
 \begin{itemize}
-  \item \textbf{Repository \& Release:} \url{https://github.com/Hexaven/Triskelion} (tag \texttt{v0.1.0}, protocol format~\texttt{1}).
+  \item \textbf{Repository \& Release:} \url{https://github.com/Hexaven/Triskelion} (tag \texttt{v0.1.1}, protocol format~\texttt{1}).
   \item \textbf{Code Licensing:} MIT (\path{LICENSE-MIT}) or Apache-2.0 (\path{LICENSE-APACHE}), at the user's option.
   \item \textbf{Paper Licensing:} Text and figures in \path{paper/} are licensed under CC-BY-4.0.
   \item \textbf{Visualizer:} Source located at \path{visualizer/index.html}.

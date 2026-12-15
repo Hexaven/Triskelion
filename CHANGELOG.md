@@ -9,6 +9,13 @@ interpreted as a production-stability or security guarantee.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-15
+
+### Changed
+
+- Finalized release citation metadata, paper licensing, and signed-tag guidance.
+- Corrected the public paper artifact and LaTeX ignore boundaries.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added
@@ -37,5 +44,6 @@ interpreted as a production-stability or security guarantee.
 - Triskelion remains an original, unaudited research design.
 - No production-security or post-quantum-security claim is made.
 
-[Unreleased]: https://github.com/Hexaven/Triskelion/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Hexaven/Triskelion/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Hexaven/Triskelion/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Hexaven/Triskelion/releases/tag/v0.1.0
